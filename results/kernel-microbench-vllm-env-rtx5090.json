@@ -1,0 +1,88 @@
+{
+ "baseline": "gather-sdpa",
+ "copy_bandwidth_gbs": 1521.0186216790921,
+ "device": "cuda",
+ "dtype": "bfloat16",
+ "environment": {
+  "captured_at_utc": "2026-12-02T01:36:03+00:00",
+  "command": "python -m bench.env_capture --device cuda --impls flash-attn-paged --out results/kernel-microbench-vllm-env-rtx5090.json",
+  "git": {
+   "commit": "d26bcadcdf0f4d4c23209c02141820f28bc4c5a8",
+   "dirty": null,
+   "source": "file"
+  },
+  "gpus": [
+   {
+    "driver_version": "580.173.02",
+    "memory_total_mib": 32607,
+    "name": "NVIDIA GeForce RTX 5090"
+   }
+  ],
+  "nvcc_release": null,
+  "os": {
+   "machine": "x86_64",
+   "release": "6.8.0-85-generic",
+   "system": "Linux"
+  },
+  "packages": {
+   "fastapi": "0.136.3",
+   "numpy": "2.3.5",
+   "prometheus-client": "0.26.0",
+   "pytest": null,
+   "torch": "2.14.0",
+   "transformers": "5.22.2",
+   "triton": "3.8.0",
+   "uvicorn": "0.54.0",
+   "vllm": "0.34.0"
+  },
+  "python": {
+   "implementation": "CPython",
+   "version": "3.12.3"
+  },
+  "torch": {
+   "cuda_available": true,
+   "cuda_build": "13.0",
+   "devices": [
+    {
+     "compute_capability": "12.0",
+     "name": "NVIDIA GeForce RTX 5090",
+     "total_memory_bytes": 33668726784
+    }
+   ],
+   "installed": true,
+   "mps_available": false,
+   "version": "2.14.0+cu130"
+  }
+ },
+ "gates": {
+  "flash-attn-paged": {
+   "bf16_error": null,
+   "bf16_limit": null,
+   "fp32_error": null,
+   "passed": false,
+   "reason": "AttributeError: module 'vllm.vllm_flash_attn' has no attribute 'flash_attn_with_kvcache'"
+  }
+ },
+ "lever_test": {
+  "verdict": "not evaluable: the current kernel was not timed on the mix"
+ },
+ "package_versions": {
+  "flash-attn": null,
+  "flashinfer-python": "0.7.3",
+  "torch": "2.14.0",
+  "triton": "3.8.0",
+  "vllm": "0.34.0"
+ },
+ "repeats": 200,
+ "results": [],
+ "shape": {
+  "block_size": 16,
+  "head_dim": 64,
+  "heads": 32,
+  "kv_heads": 8,
+  "layers": 16
+ },
+ "spec_bandwidth_gbs": 1792.0,
+ "unavailable": {},
+ "warmup": 20
+}

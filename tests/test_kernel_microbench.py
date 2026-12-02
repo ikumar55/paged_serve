@@ -551,3 +551,50 @@ def test_the_report_only_mode_renders_an_earlier_result_with_the_merge(
     assert kmb.main(args) == 0
     assert "flash-attn-paged" in out.read_text()
     assert kmb.main(args) == 2 and "never overwritten" in capsys.readouterr().err
+
+
+def test_a_real_outcome_in_another_environment_replaces_not_available() -> None:
+    main, extra = two_documents()
+    main["unavailable"]["flash-attn-paged"] = "cannot be imported here: no module"
+    extra["gates"]["flash-attn-paged"] = {"passed": False, "reason": "AttributeError: no such name"}
+    merged = merge_documents(main, extra, "vllm-env")
+    assert "flash-attn-paged" not in merged["unavailable"]
+    gate = merged["gates"]["flash-attn-paged"]
+    assert gate["passed"] is False and "AttributeError" in gate["reason"]
+    assert gate["reason"].startswith("[vllm-env]")
+    assert "flashinfer" in merged["unavailable"]  # two "not available" keep the main run's
+
+
+def test_the_unavailable_reasons_carry_the_import_error_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def refuse(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "flashinfer":
+            raise ImportError("libcudart.so.12: cannot open shared object file")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(builtins, "__import__", refuse)
+    reason = registry()["flashinfer"].unavailable("cuda")
+    assert reason is not None and "libcudart" in reason and "cannot be imported" in reason
+
+
+def test_the_recorded_command_is_the_microbenchmarks_own(tmp_path: Path) -> None:
+    out = tmp_path / "bench.json"
+    assert kmb.main([*SMALL_ARGS, "--out", str(out)]) == 0
+    command = json.loads(out.read_text())["environment"]["command"]
+    assert command.startswith("python -m bench.kernel_microbench ")
+    assert "--device cpu" in command and "bench.env_capture" not in command
+
+
+def test_timed_rows_of_another_environment_are_kept_when_main_called_it_unavailable() -> None:
+    main, extra = two_documents()
+    main["unavailable"]["flash-attn-paged"] = "cannot be imported here"
+    merged = merge_documents(main, extra, "vllm-env")  # extra timed flash-attn-paged on 3 cases
+    rows = [r for r in merged["results"] if r["impl"] == "flash-attn-paged"]
+    assert len(rows) == 3 and all(r["environment"] == "vllm-env" for r in rows)
+    assert "flash-attn-paged" not in merged["unavailable"]

@@ -1,0 +1,82 @@
+{
+ "baseline": "gather-sdpa",
+ "copy_bandwidth_gbs": 1524.0584667030105,
+ "device": "cuda",
+ "dtype": "bfloat16",
+ "environment": {
+  "captured_at_utc": "2026-12-02T01:36:27+00:00",
+  "command": "python -m bench.env_capture --device cuda --impls flashinfer --out results/kernel-microbench-flashinfer-rtx5090.json",
+  "git": {
+   "commit": "d26bcadcdf0f4d4c23209c02141820f28bc4c5a8",
+   "dirty": null,
+   "source": "file"
+  },
+  "gpus": [
+   {
+    "driver_version": "580.173.02",
+    "memory_total_mib": 32607,
+    "name": "NVIDIA GeForce RTX 5090"
+   }
+  ],
+  "nvcc_release": null,
+  "os": {
+   "machine": "x86_64",
+   "release": "6.8.0-85-generic",
+   "system": "Linux"
+  },
+  "packages": {
+   "fastapi": "0.163.2",
+   "numpy": "2.5.5",
+   "prometheus-client": null,
+   "pytest": "9.2.0",
+   "torch": "2.15.0+cu132",
+   "transformers": "5.23.0",
+   "triton": "3.9.0",
+   "uvicorn": "0.54.0",
+   "vllm": null
+  },
+  "python": {
+   "implementation": "CPython",
+   "version": "3.12.3"
+  },
+  "torch": {
+   "cuda_available": true,
+   "cuda_build": "13.2",
+   "devices": [
+    {
+     "compute_capability": "12.0",
+     "name": "NVIDIA GeForce RTX 5090",
+     "total_memory_bytes": 33668726784
+    }
+   ],
+   "installed": true,
+   "mps_available": false,
+   "version": "2.15.0+cu132"
+  }
+ },
+ "gates": {},
+ "lever_test": {
+  "verdict": "not evaluable: the current kernel was not timed on the mix"
+ },
+ "package_versions": {
+  "flash-attn": null,
+  "flashinfer-python": "0.7.6",
+  "torch": "2.15.0+cu132",
+  "triton": "3.9.0",
+  "vllm": null
+ },
+ "repeats": 200,
+ "results": [],
+ "shape": {
+  "block_size": 16,
+  "head_dim": 64,
+  "heads": 32,
+  "kv_heads": 8,
+  "layers": 16
+ },
+ "spec_bandwidth_gbs": 1792.0,
+ "unavailable": {
+  "flashinfer": "flashinfer is not installed in this environment"
+ },
+ "warmup": 20
+}

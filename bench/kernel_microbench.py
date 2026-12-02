@@ -256,8 +256,10 @@ def _flash_attn_unavailable(device: str) -> str | None:
         return "needs a CUDA GPU"
     try:
         _flash_attn_module()
-    except ImportError:
-        return "neither vllm's bundled flash_attn nor flash-attn is installed in this environment"
+    except (
+        ImportError
+    ) as error:  # the text says what really failed (a missing module or a broken one)
+        return f"neither vllm's bundled flash_attn nor flash-attn can be imported here: {error}"
     return None
 
 
@@ -284,8 +286,8 @@ def _flashinfer_unavailable(device: str) -> str | None:
         return "needs a CUDA GPU"
     try:
         import flashinfer  # noqa: F401
-    except ImportError:
-        return "flashinfer is not installed in this environment"
+    except ImportError as error:
+        return f"flashinfer cannot be imported in this environment: {error}"
     return None
 
 
@@ -886,14 +888,18 @@ def merge_documents(main: dict[str, Any], extra: dict[str, Any], label: str) -> 
 
     FlashAttention and FlashInfer live in the vLLM environment, whose PyTorch is not the engine's.
     Their rows keep their own bandwidth fractions (computed from that run's copy roofline) and say
-    which environment they came from; a name already in ``main`` is never overwritten.
+    which environment they came from. A gate result already in ``main`` is never overwritten; an
+    outcome of ``extra`` (passed or failed) replaces "not available" in ``main``, which is less
+    informative; two "not available" keep ``main``'s.
     """
     merged: dict[str, Any] = json.loads(json.dumps(main))  # a deep copy
     for row in extra["results"]:
-        if row["impl"] not in main["gates"] and row["impl"] not in main["unavailable"]:
+        if row["impl"] not in main["gates"]:
             merged["results"].append({**row, "environment": label})
     for name, gate in extra["gates"].items():
-        if name not in merged["gates"] and name not in merged["unavailable"]:
+        if name not in merged["gates"]:
+            # A real outcome in another environment (a gate result) replaces "not available" here.
+            merged["unavailable"].pop(name, None)
             merged["gates"][name] = {
                 **gate,
                 "reason": f"[{label}] {gate.get('reason') or ''}".strip(),
@@ -986,7 +992,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     timer: Timer = CudaTimer() if args.device == "cuda" else CpuTimer()
     doc = run_benchmark(config, timer, log=lambda text: print(text, file=sys.stderr, flush=True))
-    environment = capture_environment(args=sys.argv[1:] if argv is None else list(argv))
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    environment = capture_environment(args=arguments)
+    environment["command"] = " ".join(["python", "-m", "bench.kernel_microbench", *arguments])
     doc["environment"] = environment
     doc["package_versions"] = package_versions()
     step_ms = read_step_profile(args.step_profile) if args.step_profile else {}

@@ -1,0 +1,6 @@
+== 2026-12-02T01:12:28Z chain start, commit d26bcadcdf0f4d4c23209c02141820f28bc4c5a8; open-file limit before: 1024 / 1048576
+== open-file limit now: 65536 / 1048576
+== 2026-12-02T01:14:19Z d027 rerun exit 0
+== 2026-12-02T01:15:46Z d033 exit 0
+== 2026-12-02T01:30:20Z d028 exit 0
+== 2026-12-02T01:30:20Z CHAIN-DONE

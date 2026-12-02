@@ -1,0 +1,362 @@
+== 2026-12-02T01:31:54Z d031 launch; open-file limit 65536 / 1048576; commit d26bcadcdf0f4d4c23209c02141820f28bc4c5a8
+== 2026-12-02T01:31:54Z d031 start; gpu: 0 %, 2 MiB
+== 2026-12-02T01:31:54Z code installed, commit d26bcadcdf0f4d4c23209c02141820f28bc4c5a8
+== 2026-12-02T01:32:02Z self-test exit 0
+== 2026-12-02T01:32:21Z gpu tests exit 0 (see results/d031-gpu-tests.log)
+~/pagedserve_work/venvs/pagedserve/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+USDT:2026-12-01 17:32:25 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:32:26 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-01 17:32:36 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:32:37 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-01 17:32:40 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:32:40 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-01 17:32:50 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:32:51 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-01 17:32:53 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:32:54 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-01 17:33:04 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:33:04 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-01 17:33:07 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:33:07 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-01 17:33:17 1420335:1420335 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-01 17:33:18 1420335:1420335 SyncActivityProfilerHandler.cpp:46] profiler_stop
+mix seed 0, triton, batch 60: 8.85 ms/step, GPU busy 6.95, padding x3.79
+mix seed 0, triton+graphs, batch 60: 7.97 ms/step, GPU busy 6.92, padding x3.79
+mix seed 1, triton, batch 60: 10.31 ms/step, GPU busy 8.08, padding x4.95
+mix seed 1, triton+graphs, batch 60: 9.13 ms/step, GPU busy 8.02, padding x4.95
+mix seed 2, triton, batch 60: 9.27 ms/step, GPU busy 6.85, padding x3.74
+mix seed 2, triton+graphs, batch 60: 7.75 ms/step, GPU busy 6.77, padding x3.74
+mix seed 3, triton, batch 60: 9.10 ms/step, GPU busy 5.71, padding x2.30
+mix seed 3, triton+graphs, batch 60: 6.56 ms/step, GPU busy 5.64, padding x2.30
+| batch | wall ms/step | GPU busy ms/step | GPU idle | kernels/step | matmul | attention | gather/copy | elementwise/other |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 60 | 8.85 | 6.95 | 21% | 806 | 28% | 59% | 4% | 9% |
+| 60 | 7.97 | 6.92 | 13% | 811 | 28% | 59% | 4% | 9% |
+| 60 | 10.31 | 8.08 | 22% | 806 | 24% | 64% | 4% | 8% |
+| 60 | 9.13 | 8.02 | 12% | 811 | 24% | 64% | 3% | 8% |
+| 60 | 9.27 | 6.85 | 26% | 806 | 28% | 58% | 4% | 10% |
+| 60 | 7.75 | 6.77 | 13% | 811 | 28% | 58% | 4% | 10% |
+| 60 | 9.10 | 5.71 | 37% | 806 | 34% | 49% | 5% | 12% |
+| 60 | 6.56 | 5.64 | 14% | 811 | 34% | 50% | 5% | 11% |
+== 2026-12-02T01:33:20Z step profile exit 0
+copy bandwidth 1523 GB/s (specified 1792)
+~/pagedserve_work/venvs/pagedserve/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+gather-sdpa: gate passed
+sdpa-contiguous: gate passed
+triton-w1: gate passed
+triton-w2: gate passed
+triton-w4: gate passed
+triton-w8: gate passed
+triton-split2-w2: gate passed
+triton-split4-w2: gate passed
+triton-split8-w2: gate passed
+triton-split2-w4: gate passed
+triton-split4-w4: gate passed
+triton-split8-w4: gate passed
+flash-attn-paged: not available (neither vllm's bundled flash_attn nor flash-attn is installed in this environment)
+flashinfer: not available (flashinfer is not installed in this environment)
+uniform-b1-c128 gather-sdpa: 26.1 us, 10 GB/s
+uniform-b1-c128 sdpa-contiguous: 20.4 us, 13 GB/s
+uniform-b1-c128 triton-w1: 20.5 us, 13 GB/s
+uniform-b1-c128 triton-w2: 22.5 us, 12 GB/s
+uniform-b1-c128 triton-w4: 20.5 us, 13 GB/s
+uniform-b1-c128 triton-w8: 20.5 us, 13 GB/s
+uniform-b1-c128 triton-split2-w2: 14.3 us, 19 GB/s
+uniform-b1-c128 triton-split4-w2: 10.2 us, 26 GB/s
+uniform-b1-c128 triton-split8-w2: 8.2 us, 33 GB/s
+uniform-b1-c128 triton-split2-w4: 14.3 us, 19 GB/s
+uniform-b1-c128 triton-split4-w4: 10.2 us, 26 GB/s
+uniform-b1-c128 triton-split8-w4: 8.2 us, 33 GB/s
+uniform-b1-c512 gather-sdpa: 49.2 us, 21 GB/s
+uniform-b1-c512 sdpa-contiguous: 45.1 us, 23 GB/s
+uniform-b1-c512 triton-w1: 69.6 us, 15 GB/s
+uniform-b1-c512 triton-w2: 75.8 us, 14 GB/s
+uniform-b1-c512 triton-w4: 69.6 us, 15 GB/s
+uniform-b1-c512 triton-w8: 73.7 us, 14 GB/s
+uniform-b1-c512 triton-split2-w2: 42.4 us, 25 GB/s
+uniform-b1-c512 triton-split4-w2: 24.6 us, 43 GB/s
+uniform-b1-c512 triton-split8-w2: 16.2 us, 65 GB/s
+uniform-b1-c512 triton-split2-w4: 38.9 us, 27 GB/s
+uniform-b1-c512 triton-split4-w4: 22.5 us, 47 GB/s
+uniform-b1-c512 triton-split8-w4: 14.3 us, 74 GB/s
+uniform-b1-c1024 gather-sdpa: 77.8 us, 27 GB/s
+uniform-b1-c1024 sdpa-contiguous: 77.8 us, 27 GB/s
+uniform-b1-c1024 triton-w1: 129.0 us, 16 GB/s
+uniform-b1-c1024 triton-w2: 145.4 us, 14 GB/s
+uniform-b1-c1024 triton-w4: 131.1 us, 16 GB/s
+uniform-b1-c1024 triton-w8: 137.2 us, 15 GB/s
+uniform-b1-c1024 triton-split2-w2: 75.8 us, 28 GB/s
+uniform-b1-c1024 triton-split4-w2: 41.0 us, 51 GB/s
+uniform-b1-c1024 triton-split8-w2: 24.6 us, 86 GB/s
+uniform-b1-c1024 triton-split2-w4: 71.7 us, 29 GB/s
+uniform-b1-c1024 triton-split4-w4: 38.9 us, 54 GB/s
+uniform-b1-c1024 triton-split8-w4: 22.5 us, 93 GB/s
+uniform-b1-c2048 gather-sdpa: 133.1 us, 32 GB/s
+uniform-b1-c2048 sdpa-contiguous: 139.3 us, 30 GB/s
+uniform-b1-c2048 triton-w1: 258.0 us, 16 GB/s
+uniform-b1-c2048 triton-w2: 290.8 us, 14 GB/s
+uniform-b1-c2048 triton-w4: 260.1 us, 16 GB/s
+uniform-b1-c2048 triton-w8: 274.4 us, 15 GB/s
+uniform-b1-c2048 triton-split2-w2: 149.5 us, 28 GB/s
+uniform-b1-c2048 triton-split4-w2: 77.8 us, 54 GB/s
+uniform-b1-c2048 triton-split8-w2: 43.0 us, 98 GB/s
+uniform-b1-c2048 triton-split2-w4: 137.2 us, 31 GB/s
+uniform-b1-c2048 triton-split4-w4: 71.7 us, 59 GB/s
+uniform-b1-c2048 triton-split8-w4: 38.9 us, 108 GB/s
+uniform-b1-c4096 gather-sdpa: 247.8 us, 34 GB/s
+uniform-b1-c4096 sdpa-contiguous: 262.1 us, 32 GB/s
+uniform-b1-c4096 triton-w1: 524.3 us, 16 GB/s
+uniform-b1-c4096 triton-w2: 581.7 us, 14 GB/s
+uniform-b1-c4096 triton-w4: 528.4 us, 16 GB/s
+uniform-b1-c4096 triton-w8: 558.7 us, 15 GB/s
+uniform-b1-c4096 triton-split2-w2: 297.0 us, 28 GB/s
+uniform-b1-c4096 triton-split4-w2: 151.6 us, 55 GB/s
+uniform-b1-c4096 triton-split8-w2: 79.9 us, 105 GB/s
+uniform-b1-c4096 triton-split2-w4: 275.9 us, 30 GB/s
+uniform-b1-c4096 triton-split4-w4: 141.3 us, 59 GB/s
+uniform-b1-c4096 triton-split8-w4: 73.7 us, 114 GB/s
+uniform-b8-c128 gather-sdpa: 37.6 us, 58 GB/s
+uniform-b8-c128 sdpa-contiguous: 30.7 us, 70 GB/s
+uniform-b8-c128 triton-w1: 20.1 us, 107 GB/s
+uniform-b8-c128 triton-w2: 22.5 us, 96 GB/s
+uniform-b8-c128 triton-w4: 20.5 us, 106 GB/s
+uniform-b8-c128 triton-w8: 20.5 us, 106 GB/s
+uniform-b8-c128 triton-split2-w2: 14.3 us, 151 GB/s
+uniform-b8-c128 triton-split4-w2: 11.7 us, 185 GB/s
+uniform-b8-c128 triton-split8-w2: 10.2 us, 211 GB/s
+uniform-b8-c128 triton-split2-w4: 14.3 us, 151 GB/s
+uniform-b8-c128 triton-split4-w4: 11.9 us, 182 GB/s
+uniform-b8-c128 triton-split8-w4: 10.2 us, 211 GB/s
+uniform-b8-c512 gather-sdpa: 73.7 us, 115 GB/s
+uniform-b8-c512 sdpa-contiguous: 59.4 us, 142 GB/s
+uniform-b8-c512 triton-w1: 69.7 us, 121 GB/s
+uniform-b8-c512 triton-w2: 77.8 us, 109 GB/s
+uniform-b8-c512 triton-w4: 71.7 us, 118 GB/s
+uniform-b8-c512 triton-w8: 73.7 us, 115 GB/s
+uniform-b8-c512 triton-split2-w2: 45.1 us, 188 GB/s
+uniform-b8-c512 triton-split4-w2: 28.7 us, 295 GB/s
+uniform-b8-c512 triton-split8-w2: 22.5 us, 375 GB/s
+uniform-b8-c512 triton-split2-w4: 41.0 us, 206 GB/s
+uniform-b8-c512 triton-split4-w4: 28.7 us, 295 GB/s
+uniform-b8-c512 triton-split8-w4: 22.5 us, 375 GB/s
+uniform-b8-c1024 gather-sdpa: 122.9 us, 137 GB/s
+uniform-b8-c1024 sdpa-contiguous: 94.2 us, 179 GB/s
+uniform-b8-c1024 triton-w1: 135.2 us, 125 GB/s
+uniform-b8-c1024 triton-w2: 151.6 us, 111 GB/s
+uniform-b8-c1024 triton-w4: 137.2 us, 123 GB/s
+uniform-b8-c1024 triton-w8: 143.4 us, 117 GB/s
+uniform-b8-c1024 triton-split2-w2: 81.9 us, 206 GB/s
+uniform-b8-c1024 triton-split4-w2: 51.2 us, 329 GB/s
+uniform-b8-c1024 triton-split8-w2: 36.9 us, 457 GB/s
+uniform-b8-c1024 triton-split2-w4: 75.8 us, 222 GB/s
+uniform-b8-c1024 triton-split4-w4: 49.2 us, 343 GB/s
+uniform-b8-c1024 triton-split8-w4: 38.9 us, 433 GB/s
+uniform-b8-c2048 gather-sdpa: 225.3 us, 149 GB/s
+uniform-b8-c2048 sdpa-contiguous: 167.9 us, 200 GB/s
+uniform-b8-c2048 triton-w1: 260.1 us, 129 GB/s
+uniform-b8-c2048 triton-w2: 292.9 us, 115 GB/s
+uniform-b8-c2048 triton-w4: 262.1 us, 128 GB/s
+uniform-b8-c2048 triton-w8: 276.5 us, 122 GB/s
+uniform-b8-c2048 triton-split2-w2: 153.6 us, 219 GB/s
+uniform-b8-c2048 triton-split4-w2: 94.2 us, 357 GB/s
+uniform-b8-c2048 triton-split8-w2: 63.5 us, 530 GB/s
+uniform-b8-c2048 triton-split2-w4: 142.9 us, 235 GB/s
+uniform-b8-c2048 triton-split4-w4: 88.1 us, 382 GB/s
+uniform-b8-c2048 triton-split8-w4: 71.7 us, 469 GB/s
+uniform-b8-c4096 gather-sdpa: 434.2 us, 155 GB/s
+uniform-b8-c4096 sdpa-contiguous: 315.4 us, 213 GB/s
+uniform-b8-c4096 triton-w1: 507.9 us, 132 GB/s
+uniform-b8-c4096 triton-w2: 573.4 us, 117 GB/s
+uniform-b8-c4096 triton-w4: 514.0 us, 131 GB/s
+uniform-b8-c4096 triton-w8: 542.7 us, 124 GB/s
+uniform-b8-c4096 triton-split2-w2: 294.9 us, 228 GB/s
+uniform-b8-c4096 triton-split4-w2: 172.1 us, 390 GB/s
+uniform-b8-c4096 triton-split8-w2: 116.8 us, 575 GB/s
+uniform-b8-c4096 triton-split2-w4: 272.4 us, 247 GB/s
+uniform-b8-c4096 triton-split4-w4: 165.9 us, 405 GB/s
+uniform-b8-c4096 triton-split8-w4: 137.2 us, 490 GB/s
+uniform-b32-c128 gather-sdpa: 73.7 us, 117 GB/s
+uniform-b32-c128 sdpa-contiguous: 63.5 us, 136 GB/s
+uniform-b32-c128 triton-w1: 22.5 us, 384 GB/s
+uniform-b32-c128 triton-w2: 28.7 us, 302 GB/s
+uniform-b32-c128 triton-w4: 26.2 us, 330 GB/s
+uniform-b32-c128 triton-w8: 28.7 us, 302 GB/s
+uniform-b32-c128 triton-split2-w2: 20.5 us, 422 GB/s
+uniform-b32-c128 triton-split4-w2: 20.5 us, 422 GB/s
+uniform-b32-c128 triton-split8-w2: 18.4 us, 469 GB/s
+uniform-b32-c128 triton-split2-w4: 22.5 us, 384 GB/s
+uniform-b32-c128 triton-split4-w4: 20.5 us, 422 GB/s
+uniform-b32-c128 triton-split8-w4: 20.5 us, 422 GB/s
+uniform-b32-c512 gather-sdpa: 188.4 us, 179 GB/s
+uniform-b32-c512 sdpa-contiguous: 135.2 us, 250 GB/s
+uniform-b32-c512 triton-w1: 75.8 us, 446 GB/s
+uniform-b32-c512 triton-w2: 92.2 us, 367 GB/s
+uniform-b32-c512 triton-w4: 86.0 us, 393 GB/s
+uniform-b32-c512 triton-w8: 98.3 us, 344 GB/s
+uniform-b32-c512 triton-split2-w2: 63.1 us, 536 GB/s
+uniform-b32-c512 triton-split4-w2: 59.4 us, 569 GB/s
+uniform-b32-c512 triton-split8-w2: 51.2 us, 660 GB/s
+uniform-b32-c512 triton-split2-w4: 71.7 us, 472 GB/s
+uniform-b32-c512 triton-split4-w4: 61.4 us, 550 GB/s
+uniform-b32-c512 triton-split8-w4: 57.3 us, 590 GB/s
+uniform-b32-c1024 gather-sdpa: 356.4 us, 189 GB/s
+uniform-b32-c1024 sdpa-contiguous: 233.5 us, 289 GB/s
+uniform-b32-c1024 triton-w1: 139.3 us, 484 GB/s
+uniform-b32-c1024 triton-w2: 174.0 us, 387 GB/s
+uniform-b32-c1024 triton-w4: 161.3 us, 418 GB/s
+uniform-b32-c1024 triton-w8: 190.5 us, 354 GB/s
+uniform-b32-c1024 triton-split2-w2: 116.7 us, 577 GB/s
+uniform-b32-c1024 triton-split4-w2: 112.6 us, 598 GB/s
+uniform-b32-c1024 triton-split8-w2: 96.3 us, 700 GB/s
+uniform-b32-c1024 triton-split2-w4: 137.2 us, 491 GB/s
+uniform-b32-c1024 triton-split4-w4: 116.8 us, 577 GB/s
+uniform-b32-c1024 triton-split8-w4: 108.5 us, 621 GB/s
+uniform-b32-c2048 gather-sdpa: 759.8 us, 177 GB/s
+uniform-b32-c2048 sdpa-contiguous: 432.1 us, 311 GB/s
+uniform-b32-c2048 triton-w1: 276.5 us, 486 GB/s
+uniform-b32-c2048 triton-w2: 335.9 us, 400 GB/s
+uniform-b32-c2048 triton-w4: 317.4 us, 424 GB/s
+uniform-b32-c2048 triton-w8: 376.9 us, 357 GB/s
+uniform-b32-c2048 triton-split2-w2: 227.3 us, 592 GB/s
+uniform-b32-c2048 triton-split4-w2: 221.2 us, 608 GB/s
+uniform-b32-c2048 triton-split8-w2: 188.4 us, 714 GB/s
+uniform-b32-c2048 triton-split2-w4: 268.3 us, 501 GB/s
+uniform-b32-c2048 triton-split4-w4: 231.4 us, 581 GB/s
+uniform-b32-c2048 triton-split8-w4: 210.9 us, 638 GB/s
+uniform-b32-c4096 gather-sdpa: 1534.0 us, 175 GB/s
+uniform-b32-c4096 sdpa-contiguous: 829.4 us, 324 GB/s
+uniform-b32-c4096 triton-w1: 526.3 us, 511 GB/s
+uniform-b32-c4096 triton-w2: 649.2 us, 414 GB/s
+uniform-b32-c4096 triton-w4: 614.4 us, 437 GB/s
+uniform-b32-c4096 triton-w8: 739.3 us, 363 GB/s
+uniform-b32-c4096 triton-split2-w2: 444.4 us, 605 GB/s
+uniform-b32-c4096 triton-split4-w2: 434.2 us, 619 GB/s
+uniform-b32-c4096 triton-split8-w2: 370.7 us, 725 GB/s
+uniform-b32-c4096 triton-split2-w4: 528.4 us, 509 GB/s
+uniform-b32-c4096 triton-split4-w4: 454.7 us, 591 GB/s
+uniform-b32-c4096 triton-split8-w4: 413.7 us, 650 GB/s
+uniform-b64-c128 gather-sdpa: 110.6 us, 156 GB/s
+uniform-b64-c128 sdpa-contiguous: 86.0 us, 201 GB/s
+uniform-b64-c128 triton-w1: 28.7 us, 603 GB/s
+uniform-b64-c128 triton-w2: 34.8 us, 497 GB/s
+uniform-b64-c128 triton-w4: 36.9 us, 469 GB/s
+uniform-b64-c128 triton-w8: 49.2 us, 352 GB/s
+uniform-b64-c128 triton-split2-w2: 32.8 us, 528 GB/s
+uniform-b64-c128 triton-split4-w2: 30.7 us, 564 GB/s
+uniform-b64-c128 triton-split8-w2: 28.7 us, 603 GB/s
+uniform-b64-c128 triton-split2-w4: 34.8 us, 497 GB/s
+uniform-b64-c128 triton-split4-w4: 32.8 us, 528 GB/s
+uniform-b64-c128 triton-split8-w4: 34.8 us, 497 GB/s
+uniform-b64-c512 gather-sdpa: 337.9 us, 200 GB/s
+uniform-b64-c512 sdpa-contiguous: 215.0 us, 315 GB/s
+uniform-b64-c512 triton-w1: 81.5 us, 829 GB/s
+uniform-b64-c512 triton-w2: 116.7 us, 579 GB/s
+uniform-b64-c512 triton-w4: 135.2 us, 500 GB/s
+uniform-b64-c512 triton-w8: 178.2 us, 380 GB/s
+uniform-b64-c512 triton-split2-w2: 112.3 us, 602 GB/s
+uniform-b64-c512 triton-split4-w2: 96.3 us, 703 GB/s
+uniform-b64-c512 triton-split8-w2: 90.1 us, 751 GB/s
+uniform-b64-c512 triton-split2-w4: 118.8 us, 569 GB/s
+uniform-b64-c512 triton-split4-w4: 108.5 us, 623 GB/s
+uniform-b64-c512 triton-split8-w4: 104.4 us, 648 GB/s
+uniform-b64-c1024 gather-sdpa: 723.0 us, 186 GB/s
+uniform-b64-c1024 sdpa-contiguous: 393.2 us, 343 GB/s
+uniform-b64-c1024 triton-w1: 159.7 us, 843 GB/s
+uniform-b64-c1024 triton-w2: 227.3 us, 593 GB/s
+uniform-b64-c1024 triton-w4: 266.2 us, 506 GB/s
+uniform-b64-c1024 triton-w8: 350.2 us, 385 GB/s
+uniform-b64-c1024 triton-split2-w2: 221.2 us, 609 GB/s
+uniform-b64-c1024 triton-split4-w2: 188.4 us, 715 GB/s
+uniform-b64-c1024 triton-split8-w2: 174.1 us, 774 GB/s
+uniform-b64-c1024 triton-split2-w4: 231.4 us, 582 GB/s
+uniform-b64-c1024 triton-split4-w4: 213.0 us, 633 GB/s
+uniform-b64-c1024 triton-split8-w4: 200.7 us, 671 GB/s
+uniform-b64-c2048 gather-sdpa: 1462.2 us, 184 GB/s
+uniform-b64-c2048 sdpa-contiguous: 751.6 us, 358 GB/s
+uniform-b64-c2048 triton-w1: 292.9 us, 918 GB/s
+uniform-b64-c2048 triton-w2: 448.5 us, 600 GB/s
+uniform-b64-c2048 triton-w4: 526.3 us, 511 GB/s
+uniform-b64-c2048 triton-w8: 688.1 us, 391 GB/s
+uniform-b64-c2048 triton-split2-w2: 434.2 us, 619 GB/s
+uniform-b64-c2048 triton-split4-w2: 370.7 us, 726 GB/s
+uniform-b64-c2048 triton-split8-w2: 344.1 us, 782 GB/s
+uniform-b64-c2048 triton-split2-w4: 454.7 us, 592 GB/s
+uniform-b64-c2048 triton-split4-w4: 413.7 us, 650 GB/s
+uniform-b64-c2048 triton-split8-w4: 393.2 us, 684 GB/s
+uniform-b64-c4096 gather-sdpa: 2914.8 us, 184 GB/s
+uniform-b64-c4096 sdpa-contiguous: 1488.9 us, 361 GB/s
+uniform-b64-c4096 triton-w1: 559.1 us, 961 GB/s
+uniform-b64-c4096 triton-w2: 887.8 us, 605 GB/s
+uniform-b64-c4096 triton-w4: 1054.7 us, 510 GB/s
+uniform-b64-c4096 triton-w8: 1361.9 us, 395 GB/s
+uniform-b64-c4096 triton-split2-w2: 862.2 us, 623 GB/s
+uniform-b64-c4096 triton-split4-w2: 749.5 us, 717 GB/s
+uniform-b64-c4096 triton-split8-w2: 694.3 us, 774 GB/s
+uniform-b64-c4096 triton-split2-w4: 907.3 us, 592 GB/s
+uniform-b64-c4096 triton-split4-w4: 833.5 us, 645 GB/s
+uniform-b64-c4096 triton-split8-w4: 792.6 us, 678 GB/s
+mix-s0 gather-sdpa: 1005.5 us, 50 GB/s
+mix-s0 sdpa-contiguous: 577.5 us, 87 GB/s
+mix-s0 triton-w1: 213.0 us, 235 GB/s
+mix-s0 triton-w2: 248.8 us, 201 GB/s
+mix-s0 triton-w4: 233.5 us, 215 GB/s
+mix-s0 triton-w8: 262.1 us, 191 GB/s
+mix-s0 triton-split2-w2: 159.3 us, 315 GB/s
+mix-s0 triton-split4-w2: 112.6 us, 445 GB/s
+mix-s0 triton-split8-w2: 92.2 us, 544 GB/s
+mix-s0 triton-split2-w4: 159.7 us, 314 GB/s
+mix-s0 triton-split4-w4: 118.3 us, 424 GB/s
+mix-s0 triton-split8-w4: 98.3 us, 510 GB/s
+mix-s1 gather-sdpa: 1306.6 us, 38 GB/s
+mix-s1 sdpa-contiguous: 742.4 us, 67 GB/s
+mix-s1 triton-w1: 274.4 us, 180 GB/s
+mix-s1 triton-w2: 317.4 us, 156 GB/s
+mix-s1 triton-w4: 292.9 us, 169 GB/s
+mix-s1 triton-w8: 315.4 us, 157 GB/s
+mix-s1 triton-split2-w2: 192.5 us, 257 GB/s
+mix-s1 triton-split4-w2: 127.0 us, 390 GB/s
+mix-s1 triton-split8-w2: 100.3 us, 493 GB/s
+mix-s1 triton-split2-w4: 191.5 us, 258 GB/s
+mix-s1 triton-split4-w4: 131.1 us, 377 GB/s
+mix-s1 triton-split8-w4: 106.5 us, 465 GB/s
+mix-s2 gather-sdpa: 952.3 us, 50 GB/s
+mix-s2 sdpa-contiguous: 553.0 us, 85 GB/s
+mix-s2 triton-w1: 200.7 us, 235 GB/s
+mix-s2 triton-w2: 239.6 us, 197 GB/s
+mix-s2 triton-w4: 223.2 us, 211 GB/s
+mix-s2 triton-w8: 256.0 us, 184 GB/s
+mix-s2 triton-split2-w2: 145.4 us, 324 GB/s
+mix-s2 triton-split4-w2: 106.5 us, 443 GB/s
+mix-s2 triton-split8-w2: 88.1 us, 536 GB/s
+mix-s2 triton-split2-w4: 155.6 us, 303 GB/s
+mix-s2 triton-split4-w4: 110.6 us, 426 GB/s
+mix-s2 triton-split8-w4: 92.2 us, 512 GB/s
+mix-s3 gather-sdpa: 614.4 us, 84 GB/s
+mix-s3 sdpa-contiguous: 370.7 us, 139 GB/s
+mix-s3 triton-w1: 137.2 us, 376 GB/s
+mix-s3 triton-w2: 170.0 us, 303 GB/s
+mix-s3 triton-w4: 165.9 us, 311 GB/s
+mix-s3 triton-w8: 194.6 us, 265 GB/s
+mix-s3 triton-split2-w2: 114.7 us, 449 GB/s
+mix-s3 triton-split4-w2: 96.3 us, 535 GB/s
+mix-s3 triton-split8-w2: 83.5 us, 617 GB/s
+mix-s3 triton-split2-w4: 127.0 us, 406 GB/s
+mix-s3 triton-split4-w4: 102.4 us, 503 GB/s
+mix-s3 triton-split8-w4: 92.2 us, 559 GB/s
+wrote results/kernel-microbench-rtx5090.json and results/kernel-microbench-rtx5090.md
+== 2026-12-02T01:35:59Z microbenchmark exit 0
+copy bandwidth 1521 GB/s (specified 1792)
+flash-attn-paged: gate FAILED: AttributeError: module 'vllm.vllm_flash_attn' has no attribute 'flash_attn_with_kvcache'
+wrote results/kernel-microbench-vllm-env-rtx5090.json and results/kernel-microbench-vllm-env-rtx5090.md
+== 2026-12-02T01:36:04Z vllm-environment microbenchmark exit 0
+copy bandwidth 1524 GB/s (specified 1792)
+flashinfer: not available (flashinfer is not installed in this environment)
+wrote results/kernel-microbench-flashinfer-rtx5090.json and results/kernel-microbench-flashinfer-rtx5090.md
+== 2026-12-02T01:36:28Z flashinfer microbenchmark exit 0
+wrote results/kernel-microbench-merged-rtx5090.md
+== 2026-12-02T01:36:29Z merged report exit 0
+== 2026-12-02T01:36:31Z self-test after exit 0
+== 2026-12-02T01:36:42Z D031-DONE
+== 2026-12-02T01:36:42Z d031 script exit 0

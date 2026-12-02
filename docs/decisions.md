@@ -29,11 +29,11 @@ estimates are recorded here as if they were results.
 | D-024 | Calibrated simulator | planned; nothing run |
 | D-025 | In-place decode-attention kernel | built; fp32 correct; **strict bf16 gate failed**; diagnostic 1.55 times at saturation (1.43 in a steady-state window); not a claim |
 | D-026 | Kernel's bf16 accuracy against fp32 | all four criteria met; criteria chosen after the fact |
-| D-027 | Graph path's bf16 accuracy against fp32 | all four criteria met; criteria chosen after the fact; a rerun to record the replay counts is pending |
-| D-028 | Engine-thread time with kernel and graphs | planned with predictions; accounting and report tool built; not measured |
-| D-033 | A sensitive bf16 accuracy test on real text (KL and perplexity, Hugging Face fp32 as the independent truth) | planned with criteria and predictions; tool built and CPU-tested (25 tests, 13 breakages caught); not run on the real model |
+| D-027 | Graph path's bf16 accuracy against fp32 | all four criteria met; criteria chosen after the fact; rerun 2026-12-01 put the replay counts on record (63 replays, bucket 56, 378 padded rows) and reproduced the numbers |
+| D-028 | Engine-thread time with kernel and graphs | **measured 2026-12-01:** admission 39.7% of the step (predicted 20 to 35%, missed), decode 59.8%; **D-029 (batched prefill) is triggered**; routing and inbox 7.0% (predicted under 5%, missed) |
+| D-033 | A sensitive bf16 accuracy test on real text (KL and perplexity, Hugging Face fp32 as the independent truth) | **run 2026-12-01: all 11 criteria met**; kernel and graphs over gather: KL 1.0017 times, perplexity +0.037%; engine bf16 is 1.3 to 1.5% above Hugging Face bf16 in KL |
 | D-030 | Matched same-session comparison with vLLM | planned 2026-11-25 with arms, validity rules, predictions and how the ratio may be stated; tools built and CPU-tested the same day (sharded generator, null server, report, two session scripts; 76 tests, 37 breakages caught); optional bucketed-gather arm not built; nothing run |
-| D-031 | Is the decode-attention kernel the lever? (isolated GB/s, other implementations, split-KV) | planned 2026-11-25, amended the same day after existing data showed the kernel is about half the decode step (4.07 ms) at about 12% of the card's bandwidth; tool and split-KV kernel built and CPU-tested (103 tests, 31 breakages caught); now runs before D-030; nothing run |
+| D-031 | Is the decode-attention kernel the lever? (isolated GB/s, other implementations, split-KV) | **run 2026-12-01:** attention is 0.49 of the decode step; split-KV (8 splits) is **2.68 times faster than the current kernel** on the real mix in isolation (4.1 to 7.9 times at batch 8 or less); the split-KV kernel compiled and passed its gates first time; FlashAttention and FlashInfer not measured (adapter failed / import failed); adoption needs D-034 |
 
 Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on a second model (D-032); see
 `docs/roadmap.md`.
@@ -1308,6 +1308,11 @@ Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on
     graph runs at 147 to 246, with no failures. A ceiling that exact is what a limit of 1,024 open
     files per process (the Linux default) would produce with about 27 descriptors already in use;
     this is **strongly supported but not confirmed** (the limit was not read from the machine).
+    *Update, 2026-12-01:* the limit was read on the machine: the shell that starts our jobs (a
+    `capsule exec` session) has a soft open-file limit of 1,024 and a hard one of 1,048,576. That
+    confirms the limit exists and that it is the default; it is still inferred, not measured, that the
+    earlier server and generator processes ran with it (their own limits were not recorded then; the
+    sweep manifest records them from 2026-11-25 on). Raised to 65,536 for the session of 2026-12-01.
     Consequence: only the gather path reached the ceiling, so its whole-run figures include the
     last seconds of failed arrivals and a drain. In a steady-state window before any failure (15
     to 50 s, completed requests per second) the arms deliver gather 15.05, kernel 21.38, eager
@@ -1862,7 +1867,7 @@ Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on
     float64 model; the criteria were chosen after the fact and the kernel was not changed to
     meet them.
 
-### D-027 Is the CUDA-graph path's bf16 accuracy as good as the gather path's? (RUN: all four criteria met; the criteria are POST-HOC; one open caveat)
+### D-027 Is the CUDA-graph path's bf16 accuracy as good as the gather path's? (RUN and RERUN 2026-12-01: all four criteria met; the criteria are POST-HOC; graph replay now on record)
 
 - **Status:** planned 2026-11-24, built and run the same day (result at the end of this entry; the plan is as written). Follows from
   D-020: with the kernel, CUDA graphs add 1.40 times at saturation in a diagnostic run, but the
@@ -1935,8 +1940,17 @@ Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on
     fp32 gather path as the reference, post-hoc criteria), and the graph path in this run always
     sees one batch shape (50 rows in a bucket of 56), unlike a server whose batch changes every
     step.
-- **To do:** rerun `deploy/gpu_d027.sh` with `TAG=d027-2 PREFIX=graphs2-rtx5090` when the machine
-  is available, and record `graph_statistics` (expect 63 replays per prompt set in bucket 56).
+- **Rerun, 2026-12-01 (the caveat above is closed).** `deploy/gpu_d027.sh` with `TAG=d027-2
+  PREFIX=graphs2-rtx5090`, commit d26bcad, same machine, self-test and monitor as always. **The graphs
+  were really replayed with padding rows:** in each of the four result files (frozen prompts and the
+  three shared-prefix seeds), for both the bf16 and the fp32 graph variants, `graph_statistics` records 63
+  replays, all in the 56-row bucket, 378 padded rows (63 x 6), 0 eager fallbacks. **The numbers
+  reproduce the first run's:** bf16 mean per-position maximum logit error 0.1495 (gather) and 0.1497
+  (kernel and graphs), ratio 1.0012 (limit 1.10), 99th-percentile ratio 0.9994 (limit 1.25), clear flips
+  9 (gather) and 4 (kernel and graphs), the fp32 graph variant 0 flips and mean error 2e-05; all four
+  criteria hold. The graph variants again equal the eager kernel variants position for position. Files:
+  `results/bf16-logit-error-graphs2-rtx5090-*.json`, `results/bf16-logit-error-report-graphs2-rtx5090.json`,
+  `results/d027-2.log`. D-020's strict gate stays recorded as failed; the criteria stay post-hoc.
 
 ### D-028 Where does the saturated engine thread's time go now, with the kernel and graphs? (PLANNED, predictions fixed in advance)
 
@@ -2009,9 +2023,50 @@ Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on
   32 req/s runs; predictions (1) to (5) are read on the **48 req/s** runs and also reported at 32.
   If the shares differ by more than 5 points between the two rates, the 48 req/s figures are the
   ones used for the decision rule, and the difference is itself reported.
-- **Measured effect:** none yet. The measurement is waiting for the machine.
+- **Measured 2026-12-01 (machine clock 2026-12-02, 01:15 to 01:30 UTC), commit d26bcad, one RTX 5090.**
+  Four seeds, two offered rates each (32 and 48 req/s, amendment 1), batch 64, kernel and CUDA graphs,
+  8 GB cache, 60 s of arrivals, determinism self-test before every seed (all passed), machine monitor
+  on, **audit clean for all 8 runs** (other users' CPU 0.07 to 0.10 cores on average, no foreign GPU
+  process, no throttling; `results/machine-audit-d028.md`), every request of every run completed
+  (1,920 of 1,920 at 32 req/s, 2,880 of 2,880 at 48). The open-file limit was raised to 65,536 for the
+  session and the manifests record 65,536 for both the server and the generator. Files:
+  `results/d028-sat-rtx5090-seed{0..3}/`, `results/phase-report-rtx5090-r32.md` and `-r48.md`,
+  `results/d028.log`.
+  - *Result, shares of the scheduler-step time, mean of four seeds (range over seeds), at the 48 req/s
+    offered that the amendment names for the decision (32 req/s in brackets):* **decode 59.8% (61%),
+    admission 39.7% (38.7%)**, making room and other 0.2%, **7.0% of the thread's time in routing and the
+    inbox (7.0%)**, thread idle 0.3% (0.4%). Each admitted prompt costs **12.5 ms (12.6)** for a mean of
+    about 326 prompt tokens, there are 0.43 admitted prompts per decode step (0.41), and a decode step
+    costs 8.1 ms (8.1) of thread time. Delivered throughput at 48 req/s offered was 29.5 req/s (29.2,
+    29.4, 29.2, 30.0) and at 32 req/s 28.6 req/s (28.2, 29.8, 27.8, 28.8).
+  - *Predictions, as written, each held or missed:* (1) admission 20 to 35%: **MISSED** (39.7% at 48
+    req/s, 38.7% at 32; higher than predicted). (2) decode 50 to 70%: held (59.8%). (3) making room and
+    the Python between phases under 5%: held (0.2%). (4) routing plus inbox under 5% of the thread's
+    time: **MISSED** (7.0%, every seed 6.7 to 7.3%). (5) 5 to 12 ms per admitted prompt: **MISSED, by
+    a little** (12.5 ms). (6) throughput with the accounting on within 3% of the D-020 graph arm's
+    28.98 req/s on the same seeds: held (28.64 req/s, 1.2% below). The two rates' shares differ by 1
+    point, under the 5 points that would have made the choice of rate matter.
+  - *Decision, by the interpretation fixed above:* admission is at least 20% of the step (about 40%),
+    so **the next experiment is batched prefill, pre-registered as D-029 with its own criteria before
+    any code, and prefill under CUDA graphs after it.** An upper bound for scale, from the shares alone:
+    if admission cost nothing the thread would spend 60% of its present time per request, so at most
+    about 1.7 times the present throughput; any real gain is smaller. Routing and the inbox, at 7%, are
+    larger than predicted and are the next candidate after prefill, not before it.
+  - *Caveats, stated plainly.* (a) **Two of the four 48 req/s runs are flagged generator-saturated**
+    (send lag p99 53 ms in seed 0 and 66 ms in seed 2, against the 50 ms limit; seeds 1 and 3 were at 28
+    and 37 ms): the single-process load generator was late at that rate, so the client-side latencies
+    of those runs are understated and their arrivals are not exactly Poisson. The shares come from the
+    server's own counters and agree within a point with the 32 req/s runs, in which the generator was
+    never late (send lag p99 7 to 10 ms); the decision does not rest on the flagged runs. (b) With the
+    open-file limit raised, the peak number of requests in flight at 48 req/s was 1,160 to 1,282, above
+    1,024, and no request failed: consistent with D-021's explanation of the gather arm's ceiling (it
+    would have been reached at the default limit), though not a test of it. (c) One GPU, one model, one
+    synthetic workload with a mean prompt of about 326 tokens; the 12.5 ms per prompt is for that
+    mix. (d) The phase times are wall-clock times in the engine thread; a phase that waits for the GPU
+    includes the wait.
+- **Measured effect:** see the run above (admission about 40% of the step: D-029 is triggered).
 
-### D-033 A sensitive bf16 accuracy test on real text, against an independent reference (PLANNED, criteria fixed before any code or run)
+### D-033 A sensitive bf16 accuracy test on real text, against an independent reference (RUN 2026-12-01: all 11 criteria met)
 
 - **Status:** planned 2026-11-24; the tool was built on 2026-11-25 (see the build log); **not run on the real model.** Follows from the second review
   (S2-7), which said that D-026 and D-027's metric has low power and uses the engine's own fp32 path
@@ -2106,8 +2161,43 @@ Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on
   survivors led to a simplification and a stronger test. **Not run on the real model:** this laptop
   has 15.7 GB of memory, short of the roughly 15 GB the four model copies need; the session script
   `deploy/gpu_d033.sh` is written and waits for the machine.
+- **Run 2026-12-01 (machine clock 2026-12-02, 01:14 to 01:16 UTC), commit d26bcad, one RTX 5090; all
+  11 criteria met (0 inconclusive, 0 failed).** The text is the 7 files of amendment 1, 82,176 tokens
+  (SHA-256 `d098e922e816193a60f556e75176014cea5ac68f47c52583d9984d6febfda40f`), 200 windows of 256
+  tokens, 127 teacher-forced decode steps each, 25,400 positions per variant, 2,000 bootstrap resamples
+  of windows, seed 0; Hugging Face fp32 with TF32 off is the truth; the whole run took 57 s;
+  determinism self-test passed first, machine monitor on. Files: `results/kl-perplexity-rtx5090.json`
+  (with the per-window values), `results/d033.log`, `results/machine-monitor-d033.jsonl`.
+  - *Measured (mean KL from Hugging Face fp32 in nats, perplexity, top-1 agreement):* Hugging Face bf16
+    4.87e-4, 39.4962, 0.9757; engine bf16 gather 4.93e-4, 39.4969, 0.9744; engine bf16 kernel and engine
+    bf16 graphs both 4.94e-4, 39.5116, 0.9743; the three engine fp32 paths 3.8e-10 to 8.4e-10, 39.4761,
+    1.0000 (Hugging Face fp32 39.4761). *Criteria, each with its 95% interval:* (i) KL of the kernel
+    and of the graph path over the gather path's **1.0017** (0.992 to 1.012; limit 1.10, bound 1.25).
+    (ii) perplexity of the kernel and of the graph path against the gather path's **+0.037%** (-0.015% to
+    +0.088%; limit 0.2%, bound 0.3%). (iii) KL of each engine bf16 variant over Hugging Face bf16's:
+    gather **1.013** (1.0015 to 1.0245), kernel and graphs **1.015** (1.004 to 1.026); limit 2.0, bound
+    2.5. (iv) engine fp32 gather and fp32 kernel: KL 3.8e-10 and 8.4e-10 (limit 1e-6), perplexity
+    within 3e-8 relative (limit 1e-4).
+  - *Predictions, as written:* (i) ratios 0.95 to 1.05: held (1.0017). (ii) differences under 0.05%:
+    held (0.037%). (iii) 0.8 to 1.5 times Hugging Face bf16's KL: held (1.013 to 1.015). (iv) held. The
+    side remark that the kernel would be **slightly closer to fp32 than the gather path was wrong in
+    direction**: the kernel's KL and perplexity are very slightly higher than the gather path's (ratio
+    1.0017, perplexity +0.037%), within the intervals, so not a measurable difference either way.
+  - *Interpretation, fixed above:* all four criteria met, not merely inconclusive, so the accuracy
+    claim may be stated as **indistinguishable from the original path on real text by KL and
+    perplexity**, with D-025's and D-020's failed strict gates stated beside it. Two further facts:
+    the engine's bf16 paths are about 1.3 to 1.5% *above* Hugging Face's own bf16 in KL, an interval
+    that excludes 1 (the engine is not better than an ordinary bf16 implementation, only no worse by
+    any amount that matters); and the **graph path's per-position results equal the eager kernel's**
+    (identical KL and perplexity to every digit printed), with 1,016 replays in the 32-row bucket and 7
+    padding rows each, no eager fallbacks (`graph_statistics`), which agrees with D-027's rerun.
+  - *Limits, as stated in the plan and unchanged:* one model, one GPU, text from this repository (not
+    a standard benchmark), contexts of 128 to 255 tokens (short next to the 1,000-token contexts of the
+    speed runs), a single batch composition per path. The widening to 400 windows (`WIDE=1`) was not
+    needed: no criterion was inconclusive.
 - **Time box:** about half a day of work and one short GPU session (it can share the D-028 session).
-- **Measured effect:** none yet.
+- **Measured effect:** the kernel and the CUDA-graph path are not measurably less accurate in bf16 than
+  the gather path on real text (KL ratio 1.0017, perplexity +0.037%); see the run above.
 
 ### D-030 The matched, same-session comparison with vLLM (PLANNED, criteria and predictions fixed before any code or run)
 
@@ -2343,9 +2433,86 @@ Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on
 - **Order of work, changed by amendment 1:** D-031 now runs **before** D-030, because a better kernel
   would change what D-030 measures. Adopting a variant needs its own plan and the gates of D-025 and
   D-020 again.
+- **Run 2026-12-01 (machine clock 2026-12-02, 01:32 to 01:37 UTC), commit d26bcad, one RTX 5090; the
+  whole session script ran in 5 minutes with every step exit 0.** Determinism self-test before and after
+  (both passed), machine monitor on. The GPU tests of both kernels passed first: **56 of 56 in 17.5 s**,
+  including the split-KV kernel, which **had never been compiled before this run**, for 1, 2, 4 and 8
+  splits, fp32 and bf16, five shapes (one-block sequences, ragged, long, a batch of 60) and a test that
+  poisons the unused slots with NaN. Then `bench.kernel_microbench`: copy roofline **1,523 GB/s
+  measured** (specified 1,792), 12 implementations passed the correctness gate (fp32 error 3.0e-7 to
+  4.2e-7 for the Triton variants and 1.3e-6 for the gather paths, against 1e-5; bf16 error 7.7e-3 for all, the same as the gather path's, against the limit of
+  1.5e-2), timed on 20 uniform cases and 4 mix cases (batch 60, the contexts of D-020's profile, seeds
+  0 to 3), CUDA-graph timing with a 256 MB cache flush (`mode: graph` in every row). Files:
+  `results/kernel-microbench-rtx5090.{json,md}`, `results/d031-step-rtx5090.json` (the real-mix
+  decode step with graphs), `results/d031-gpu-tests.log`, `results/d031.log`,
+  `results/machine-monitor-d031.jsonl`, the two other-environment runs below, and
+  `results/kernel-microbench-merged-corrected-rtx5090.md` (the merged report re-rendered with the
+  corrected tool, see the last bullet; the original `...-merged-rtx5090.md` is kept as it was written).
+  - *The real mix, batch 60, mean over the four seeds, one layer, cold cache (microseconds; share of the
+    measured copy bandwidth):* gather path 970; PyTorch attention on pre-gathered keys and values 561;
+    the engine's current kernel (2 warps) **244 (0.14)**; the same kernel with 1 warp 206, 4 warps 229,
+    8 warps 257; split-KV with 2 splits 153 (2 warps), 4 splits 111, **8 splits 91 (0.32 to 0.41 per
+    seed)**; with 4 warps the split variants are 4 to 7% slower than with 2. **The best split-KV variant
+    is 2.68 times faster than the engine's current kernel** (2.0 to 3.2 across the seeds) **and 10.7
+    times faster than the gather path** in isolation.
+  - *The lever test:* attention is **0.49 of the decode step** (0.50, 0.56, 0.50, 0.42 by seed; the
+    real-mix step with graphs is 7.85 ms on average, 16 layers of the current kernel are 3.9 ms of it), so
+    an infinitely fast kernel could shorten the step by at most 1.97 times. By the rule fixed in the plan
+    the verdict is **candidate: `triton-split8-w2`** (the best variant is 2.68, at least 1.15, times
+    faster). Projection, not a measurement: subtracting the measured per-layer saving of 16 layers from
+    the measured graph step gives a decode step 1.45 times shorter (1.27 to 1.61 by seed); because
+    admission is about 40% of the engine thread's time (D-028) the saturated throughput would rise less,
+    about 1.2 times (1 / (0.6 / 1.45 + 0.4) = 1.23), **an estimate that the end-to-end run must
+    replace.**
+  - *Other shapes (uniform contexts, cold cache):* at batch 64 the unsplit kernel with one warp reaches
+    0.40 (context 128) to **0.63 of the measured copy bandwidth (961 GB/s, context 4,096)**, the highest
+    of any case, so the unsplit kernel is already close to what the card allows with many long
+    sequences; at small batch it is far from it (batch 1, context 4,096: 582 microseconds, 0.9% of the
+    copy bandwidth), and there split-KV is **6.5 to 7.9 times faster at batch 1 and 4.1 to 4.9 times at
+    batch 8** for contexts of 1,024 to 4,096 (best variant 8 splits). At batch 32 and context 4,096 the
+    best split variant reaches 0.48 of the copy bandwidth against 0.27 for the current kernel.
+  - *Predictions of the amendment, each held or missed:* (1') current kernel on the mix 200 to 320
+    microseconds: **held (244)**; its share of the copy bandwidth 0.08 to 0.20: **held (0.141)**. (2)
+    gather path at least 3 times slower than the current kernel: **held (3.97)**. (3') best split-KV at least
+    1.3 times faster on the mix: **held (2.68)**; and at least 2 times at batch 8 or less with contexts of
+    1,024 or more: **held (4.1 to 7.9 times in all six cases; computed from the raw file, the tool's table
+    leaves this clause out)**. (4) the current kernel within 1.15 of its best warp count: **MISSED**
+    (1 warp is 1.18 times faster than 2 on the mix, and 1.2 to 1.6 times faster at batch 64 on
+    uniform contexts of 128 to 4,096); the unsplit kernel runs best with one warp, so even without the
+    new kernel a one-word change of the launch option (`num_warps=1`) would give about 1.2 times on
+    the mix; not adopted, since the split-KV variant is the larger gain. (5) FlashAttention 1.5 to 4 times faster than the
+    current kernel: **not evaluable**, see the next bullet. (6') attention's share of the step 0.45 to
+    0.60: **held (0.49)**.
+  - *FlashAttention and FlashInfer: neither was measured.* FlashAttention as bundled with vLLM 0.34.0
+    (its own environment, PyTorch 2.14.0) **failed its gate**: `module 'vllm.vllm_flash_attn' has no
+    attribute 'flash_attn_with_kvcache'`; the adapter assumed an API that module does not have (it exposes
+    other entry points), so the comparison would need an adapter written against what it really offers.
+    FlashInfer was installed into a throwaway directory (the install log shows only a warning that the
+    target directory already existed), but **could not be imported**; the tool reported it as "not
+    installed" and kept no error text (fixed below), so the cause is unknown. The two adapters were
+    written without running them and are the part of this tool most likely to need work. The comparison
+    with a production kernel that the plan asked for therefore **does not exist yet**; the claim is limited
+    to "faster than the engine's own earlier kernel and than the PyTorch paths".
+  - *Interpretation, fixed above:* the lever test says candidate, so **adopting `triton-split8-w2` (or the
+    best variant by the end-to-end test) needs its own plan and the gates of D-025 and D-020 again** (fp32
+    identity with Hugging Face on the 50 prompts, the strict bf16 gate, the KL tool of D-033), then a
+    speed measurement; it is not a quiet switch. Planned as D-034, to be written before any code.
+  - *Limits:* one card, one model's shapes, isolated layers (not the end-to-end speed); the copy
+    bandwidth is the practical roofline, not a proof of what attention could reach; one kernel
+    configuration per row (no autotuning beyond warps and splits); the mix is drawn from D-020's
+    profile (contexts a few tokens shorter than the profile's, which adds its warm-up and steps); the
+    isolated times are cold-cache medians over 200 repetitions with tight spreads (p10 to p90 within about
+    5 to 10%), but they are medians of repetitions of one input per case.
+  - *Tool defects found by running it, fixed afterwards with tests (the result files above are unchanged):*
+    (a) the merge of another environment's results let "not available" in the main run hide a real
+    outcome (FlashAttention's failed gate) in the first merged report, now corrected (the corrected
+    report is `...-merged-corrected-...`); (b) an `ImportError` reported only "not installed", now it
+    carries the error's own text; (c) the environment block recorded `bench.env_capture` as the
+    command, now the microbenchmark's own command line; (d) the prediction table does not check the
+    "batch 8 or less" clause of (3'), which was computed by hand above and should be added to the tool.
 - **Time box:** about one day of work (the tool, the split-KV variant with its CPU tests) and one
   short session.
-- **Measured effect:** none yet.
+- **Measured effect:** see the run above (best split-KV variant 2.68 times the current kernel on the real mix; adoption needs D-034).
 
 ## Open verification items
 
@@ -2389,3 +2556,8 @@ Design ideas taken from public papers and documentation; no code was copied.
 | 2026-11-24 | **Diagnostic, not a claim (D-025, gate (a) failed in bf16):** Triton decode attention against the gather path, engine at 32 req/s offered, batch 64, four seeds paired, alternating order, RTX 5090; real-mix step at batch 60 | Delivered req/s, mean of 4 (min to max); median step ms | 13.97 req/s (13.05 to 15.17), step 20.1 ms mean (gather) | 21.59 req/s (21.35 to 21.95), paired ratio 1.55 (1.42 to 1.68), step 9.4 ms mean (52% shorter) | `results/d025-sat-{gather,kernel}-rtx5090-seed*/`, `results/profile-mix-d025-rtx5090.json`, `deploy/gpu_d025_speed.sh` |
 | 2026-11-24 | bf16 logit error against an fp32 reference, Triton decode kernel against the gather path, 200 prompts x 63 decode steps (12,600 positions), RTX 5090 (D-026, post-hoc criteria written before the run) | Mean of the per-position maximum logit error; flips with truth margin at least 0.125 | 0.1495 (gather path), 9 flips | 0.1497 (kernel), ratio 1.001, 4 flips | `results/bf16-logit-error-*-rtx5090*.json`, `deploy/gpu_d026.sh` |
 | 2026-11-24 | **Diagnostic, not a claim (D-020, gate (a)(ii) failed in bf16):** CUDA graphs on top of the Triton kernel, engine at 32 req/s offered, batch 64, four seeds paired, alternating order, RTX 5090; real-mix step at batch 60 | Delivered req/s, mean of 4 (min to max); median step ms | 20.74 req/s (20.21 to 21.02), step 9.33 ms mean (kernel eager) | 28.98 req/s (28.46 to 29.72), paired ratio 1.40 (1.35 to 1.44), step 7.82 ms mean (16% shorter) | `results/d020-sat-{eager,graphs}-rtx5090-seed*/`, `results/profile-mix-d020-rtx5090.json`, `deploy/gpu_d020_speed.sh` |
+| 2026-12-01 | Where the saturated engine thread's time goes, kernel and CUDA graphs, batch 64, four seeds, 48 req/s offered (32 req/s beside it), RTX 5090, audit clean (D-028) | Share of the scheduler-step time: decode and admission | predicted: admission 20 to 35%, decode 50 to 70% | **admission 39.7% (missed), decode 59.8%**; 12.5 ms per admitted prompt, 7.0% of the thread in routing and inbox (missed); D-029, batched prefill, triggered | `results/d028-sat-rtx5090-seed*/`, `results/phase-report-rtx5090-r48.md`, `deploy/gpu_d028.sh` |
+| 2026-12-01 | KL and perplexity of the bf16 paths against Hugging Face fp32 on real text, 200 windows, 25,400 positions per variant (D-033) | Mean KL ratio and perplexity difference, kernel and graphs against the gather path | gather path (KL 4.93e-4, perplexity 39.4969) | **kernel and graphs: KL ratio 1.0017 (0.992 to 1.012), perplexity +0.037% (-0.015% to +0.088%); all 11 criteria met**; engine bf16 KL 1.3 to 1.5% above Hugging Face bf16 | `results/kl-perplexity-rtx5090.json`, `deploy/gpu_d033.sh` |
+| 2026-12-01 | Rerun of D-027 with the graph replay counts recorded (frozen prompts and three shared-prefix seeds, 63 decode steps) | Replays, padded rows; bf16 mean logit error ratio, graphs over gather | replays not recorded; ratio 1.0012 | 63 replays per file, all in the 56-row bucket, 378 padded rows, 0 eager fallbacks; ratio 1.0012 again, graph variants equal the eager kernel position for position | `results/bf16-logit-error-graphs2-rtx5090-*.json`, `deploy/gpu_d027.sh` |
+| 2026-12-01 | Decode-attention kernel in isolation, real length mix at batch 60 (4 seeds), cold cache, one layer, RTX 5090 (D-031) | Microseconds per layer; share of the measured copy bandwidth (1,523 GB/s) | 244 microseconds, 0.14 (the engine's current kernel, 2 warps) | **91 microseconds with 8 splits, 2 warps (split-KV): 2.68 times faster**, 0.32 to 0.41 of the copy bandwidth; 4.1 to 7.9 times at batch 8 or less; attention is 0.49 of the decode step; **an isolated measurement, not end-to-end speed** | `results/kernel-microbench-rtx5090.json`, `results/d031-step-rtx5090.json`, `deploy/gpu_d031.sh` |
+| 2026-12-01 | Open-file limit of the shell that starts jobs on the benchmark machine | `ulimit -n` soft and hard | not read (the 997-request ceiling of D-025 was inferred) | soft 1,024, hard 1,048,576; raised to 65,536 for the session, then 1,160 to 1,282 requests in flight at 48 req/s without a failure | `results/chain-20261201.log`, manifests of `results/d028-sat-rtx5090-seed*/` |

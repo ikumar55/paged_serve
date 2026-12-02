@@ -1,0 +1,129 @@
+== 2026-12-02T01:15:46Z d028 start; gpu: 0 %, 2 MiB
+== 2026-12-02T01:15:46Z code installed, commit d26bcadcdf0f4d4c23209c02141820f28bc4c5a8
+== 2026-12-02T01:15:55Z self-test before sat-s0 exit 0
+2 runs, 60 s of arrivals each
+requests: 1920/1920 ok
+duration: 68.13 s
+output: 278795 tokens, 4092.0 tokens/s, 28.18 req/s
+TTFT (ms): p50 4638.5, p90 5717.7, p99 6154.8, max 6283.1 (n=1920)
+inter-token (ms): p50 10.4, p90 27.9, p99 47.9, max 217.9 (n=276875)
+end-to-end (s): p50 6.52, p90 8.46, p99 10.65, max 12.02 (n=1920)
+wrote results/d028-sat-rtx5090-seed0/b64-w0-r32.jsonl
+b64-w0-r32: ok
+requests: 2880/2880 ok
+duration: 98.72 s
+output: 417986 tokens, 4234.3 tokens/s, 29.17 req/s
+TTFT (ms): p50 20422.7, p90 33731.3, p99 36254.2, max 36493.1 (n=2880)
+inter-token (ms): p50 10.0, p90 27.3, p99 47.4, max 329.4 (n=415106)
+end-to-end (s): p50 22.49, p90 35.91, p99 38.20, max 40.29 (n=2880)
+WARNING: the load generator was sending late (p99 lag above 50 ms); latencies are understated.
+wrote results/d028-sat-rtx5090-seed0/b64-w0-r48.jsonl
+b64-w0-r48: ok
+done: 2 runs; not ok: none; contended: none
+== 2026-12-02T01:19:29Z engine saturation (kernel + graphs) seed 0 exit 0
+== 2026-12-02T01:19:31Z self-test before sat-s1 exit 0
+2 runs, 60 s of arrivals each
+requests: 1920/1920 ok
+duration: 64.54 s
+output: 274041 tokens, 4246.4 tokens/s, 29.75 req/s
+TTFT (ms): p50 812.4, p90 2006.1, p99 2267.8, max 2349.5 (n=1920)
+inter-token (ms): p50 9.5, p90 26.9, p99 46.9, max 158.2 (n=272121)
+end-to-end (s): p50 2.82, p90 4.48, p99 6.38, max 8.89 (n=1920)
+wrote results/d028-sat-rtx5090-seed1/b64-w0-r32.jsonl
+b64-w0-r32: ok
+requests: 2880/2880 ok
+duration: 97.89 s
+output: 413838 tokens, 4227.5 tokens/s, 29.42 req/s
+TTFT (ms): p50 19855.2, p90 33252.9, p99 35797.9, max 36263.3 (n=2880)
+inter-token (ms): p50 9.7, p90 28.2, p99 50.2, max 258.1 (n=410958)
+end-to-end (s): p50 21.88, p90 35.11, p99 37.99, max 39.48 (n=2880)
+wrote results/d028-sat-rtx5090-seed1/b64-w0-r48.jsonl
+b64-w0-r48: ok
+done: 2 runs; not ok: none; contended: none
+== 2026-12-02T01:23:00Z engine saturation (kernel + graphs) seed 1 exit 0
+== 2026-12-02T01:23:03Z self-test before sat-s2 exit 0
+2 runs, 60 s of arrivals each
+requests: 1920/1920 ok
+duration: 69.08 s
+output: 275518 tokens, 3988.1 tokens/s, 27.79 req/s
+TTFT (ms): p50 3032.1, p90 7123.6, p99 7482.7, max 7550.8 (n=1920)
+inter-token (ms): p50 10.6, p90 29.3, p99 52.0, max 174.9 (n=273598)
+end-to-end (s): p50 5.34, p90 9.06, p99 11.66, max 13.38 (n=1920)
+wrote results/d028-sat-rtx5090-seed2/b64-w0-r32.jsonl
+b64-w0-r32: ok
+requests: 2880/2880 ok
+duration: 98.58 s
+output: 413984 tokens, 4199.7 tokens/s, 29.22 req/s
+TTFT (ms): p50 20668.9, p90 33933.3, p99 37221.4, max 37651.2 (n=2880)
+inter-token (ms): p50 10.2, p90 27.8, p99 48.3, max 255.7 (n=411104)
+end-to-end (s): p50 23.00, p90 35.79, p99 39.15, max 41.00 (n=2880)
+WARNING: the load generator was sending late (p99 lag above 50 ms); latencies are understated.
+wrote results/d028-sat-rtx5090-seed2/b64-w0-r48.jsonl
+b64-w0-r48: ok
+done: 2 runs; not ok: none; contended: none
+== 2026-12-02T01:26:37Z engine saturation (kernel + graphs) seed 2 exit 0
+== 2026-12-02T01:26:39Z self-test before sat-s3 exit 0
+2 runs, 60 s of arrivals each
+requests: 1920/1920 ok
+duration: 66.61 s
+output: 276862 tokens, 4156.3 tokens/s, 28.82 req/s
+TTFT (ms): p50 1718.0, p90 3076.9, p99 3265.6, max 3328.6 (n=1920)
+inter-token (ms): p50 10.0, p90 27.8, p99 46.4, max 174.5 (n=274942)
+end-to-end (s): p50 3.94, p90 5.82, p99 7.84, max 10.46 (n=1920)
+wrote results/d028-sat-rtx5090-seed3/b64-w0-r32.jsonl
+b64-w0-r32: ok
+requests: 2880/2880 ok
+duration: 95.89 s
+output: 416704 tokens, 4345.7 tokens/s, 30.04 req/s
+TTFT (ms): p50 17723.3, p90 31549.8, p99 33671.3, max 33845.9 (n=2880)
+inter-token (ms): p50 9.7, p90 26.7, p99 47.1, max 268.2 (n=413824)
+end-to-end (s): p50 19.81, p90 33.42, p99 35.67, max 37.86 (n=2880)
+wrote results/d028-sat-rtx5090-seed3/b64-w0-r48.jsonl
+b64-w0-r48: ok
+done: 2 runs; not ok: none; contended: none
+== 2026-12-02T01:30:09Z engine saturation (kernel + graphs) seed 3 exit 0
+# Engine-thread phase report (D-028)
+
+Shares of the scheduler-step time unless stated. `other` is the step time not inside the three timed phases.
+
+| seed | req/s | decode | admission | other | ms per decode step | ms per prompt | prompts per decode step | tokens per prompt | route+inbox of thread | idle of thread |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 28.18 | 61% | 38% | 0.2% | 8.34 | 12.7 | 0.41 | 333 | 7.2% | 0.5% |
+| 1 | 29.75 | 61% | 39% | 0.2% | 7.70 | 12.0 | 0.40 | 322 | 7.0% | 0.5% |
+| 2 | 27.79 | 61% | 39% | 0.2% | 8.36 | 13.0 | 0.41 | 328 | 7.1% | 0.4% |
+| 3 | 28.82 | 61% | 39% | 0.2% | 7.95 | 12.6 | 0.40 | 329 | 6.7% | 0.4% |
+
+## Against the predictions fixed in D-028
+
+| quantity | mean | range |
+| --- | ---: | --- |
+| admission share of step time | 0.387 | 0.2 to 0.35: OUTSIDE |
+| decode share of step time | 0.609 | 0.5 to 0.7: inside |
+| room and other share of step time | 0.002 | 0 to 0.05: inside |
+| route plus inbox share of thread time | 0.070 | 0 to 0.05: OUTSIDE |
+| ms per admitted prompt | 12.570 | 5 to 12: OUTSIDE |
+
+== 2026-12-02T01:30:10Z phase report at 32 req/s exit 0
+# Engine-thread phase report (D-028)
+
+Shares of the scheduler-step time unless stated. `other` is the step time not inside the three timed phases.
+
+| seed | req/s | decode | admission | other | ms per decode step | ms per prompt | prompts per decode step | tokens per prompt | route+inbox of thread | idle of thread |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 29.17 | 61% | 38% | 0.2% | 8.10 | 12.3 | 0.42 | 328 | 7.0% | 0.3% |
+| 1 | 29.42 | 58% | 42% | 0.2% | 7.97 | 13.2 | 0.43 | 325 | 7.0% | 0.3% |
+| 2 | 29.22 | 60% | 39% | 0.2% | 8.25 | 12.5 | 0.43 | 324 | 6.7% | 0.3% |
+| 3 | 30.04 | 60% | 39% | 0.2% | 7.94 | 12.2 | 0.43 | 324 | 7.3% | 0.3% |
+
+## Against the predictions fixed in D-028
+
+| quantity | mean | range |
+| --- | ---: | --- |
+| admission share of step time | 0.397 | 0.2 to 0.35: OUTSIDE |
+| decode share of step time | 0.598 | 0.5 to 0.7: inside |
+| room and other share of step time | 0.002 | 0 to 0.05: inside |
+| route plus inbox share of thread time | 0.070 | 0 to 0.05: OUTSIDE |
+| ms per admitted prompt | 12.539 | 5 to 12: OUTSIDE |
+
+== 2026-12-02T01:30:10Z phase report at 48 req/s exit 0
+== 2026-12-02T01:30:20Z D028-DONE

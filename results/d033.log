@@ -1,0 +1,29 @@
+== 2026-12-02T01:14:19Z d033 start; gpu: 0 %, 2 MiB
+== 2026-12-02T01:14:19Z code installed, commit d26bcadcdf0f4d4c23209c02141820f28bc4c5a8
+== 2026-12-02T01:14:27Z self-test exit 0
+.........................                                                [100%]
+25 passed in 2.75s
+Loading weights:   0%|          | 0/146 [00:00<?, ?it/s]Loading weights:  50%|█████     | 73/146 [00:00<00:00, 721.39it/s]Loading weights: 100%|██████████| 146/146 [00:00<00:00, 800.29it/s]
+Loading weights:   0%|          | 0/146 [00:00<?, ?it/s]Loading weights: 100%|██████████| 146/146 [00:00<00:00, 7741.41it/s]
+~/pagedserve_work/venvs/pagedserve/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+windows 25/200
+windows 50/200
+windows 75/200
+windows 100/200
+windows 125/200
+windows 150/200
+windows 175/200
+windows 200/200
+hf-fp32: mean KL 0.000e+00, perplexity 39.4761, top-1 1.0000
+hf-bf16: mean KL 4.866e-04, perplexity 39.4962, top-1 0.9757
+engine-fp32-gather: mean KL 3.784e-10, perplexity 39.4761, top-1 1.0000
+engine-fp32-kernel: mean KL 8.365e-10, perplexity 39.4761, top-1 1.0000
+engine-bf16-gather: mean KL 4.930e-04, perplexity 39.4969, top-1 0.9744
+engine-bf16-kernel: mean KL 4.938e-04, perplexity 39.5116, top-1 0.9743
+engine-fp32-graphs: mean KL 8.365e-10, perplexity 39.4761, top-1 1.0000
+engine-bf16-graphs: mean KL 4.938e-04, perplexity 39.5116, top-1 0.9743
+overall: met {'met': 11, 'inconclusive': 0, 'failed': 0}
+wrote results/kl-perplexity-rtx5090.json
+== 2026-12-02T01:15:36Z kl-perplexity exit 0
+== 2026-12-02T01:15:46Z D033-DONE
