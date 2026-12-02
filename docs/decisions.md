@@ -34,8 +34,10 @@ estimates are recorded here as if they were results.
 | D-033 | A sensitive bf16 accuracy test on real text (KL and perplexity, Hugging Face fp32 as the independent truth) | **run 2026-12-01: all 11 criteria met**; kernel and graphs over gather: KL 1.0017 times, perplexity +0.037%; engine bf16 is 1.3 to 1.5% above Hugging Face bf16 in KL |
 | D-030 | Matched same-session comparison with vLLM | planned 2026-11-25 with arms, validity rules, predictions and how the ratio may be stated; tools built and CPU-tested the same day (sharded generator, null server, report, two session scripts; 76 tests, 37 breakages caught); optional bucketed-gather arm not built; nothing run |
 | D-031 | Is the decode-attention kernel the lever? (isolated GB/s, other implementations, split-KV) | **run 2026-12-01:** attention is 0.49 of the decode step; split-KV (8 splits) is **2.68 times faster than the current kernel** on the real mix in isolation (4.1 to 7.9 times at batch 8 or less); the split-KV kernel compiled and passed its gates first time; FlashAttention and FlashInfer not measured (adapter failed / import failed); adoption needs D-034 |
+| D-029 | Batched prefill (admit several waiting prompts in one forward pass) | planned 2026-12-01 after D-028 triggered it: an offline cost-curve gate first (can stop the plan), then an admission policy that gathers slots; criteria and predictions fixed; nothing built or run |
+| D-034 | Adopt the split-KV decode kernel in the engine | planned 2026-12-01 after D-031: accuracy by the D-033 standard, speed paired over four seeds at saturation; primary variant 8 splits, 2 warps; nothing built or run |
 
-Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on a second model (D-032); see
+Not yet entries: generality on a second model (D-032); see
 `docs/roadmap.md`.
 
 ## Principles
@@ -2513,6 +2515,158 @@ Not yet entries: batched prefill (D-029, if D-028 triggers it) and generality on
 - **Time box:** about one day of work (the tool, the split-KV variant with its CPU tests) and one
   short session.
 - **Measured effect:** see the run above (best split-KV variant 2.68 times the current kernel on the real mix; adoption needs D-034).
+
+### D-034 Adopt the split-KV decode kernel in the engine (PLANNED, criteria and predictions fixed before any code)
+
+- **Status:** planned 2026-12-01; **nothing is built or run.** Follows from D-031: in isolation, on the real
+  length mix at batch 60, the split-KV kernel (8 splits, 2 warps) takes 91 microseconds a layer against
+  the current kernel's 244 (2.68 times), attention is 0.49 of the decode step, and the projection from
+  those two numbers is a decode step about 1.45 times shorter. A projection is not a result: nothing yet
+  shows that the engine gets faster, or that its outputs are as accurate.
+- **Question.** If the engine's opt-in decode attention is the split-KV kernel instead of the current
+  one, (a) is the output as accurate, by the standards fixed below, and (b) how much does saturated
+  throughput rise, with the kernel and CUDA graphs on in both arms?
+- **Design.** A launch option `--decode-splits N` (1, 2, 4 or 8; 1 is the current kernel and stays the
+  default) and `--decode-warps W` for `engine.server`, `bench.scheduler_eval`, `bench.profile_decode` and
+  `bench.kl_perplexity`, resolved through `resolve_kernel`; the split-KV kernel's workspace tensors are
+  allocated inside the function, so captured CUDA graphs reuse them (checked by the graph tests on the
+  GPU). CPU tests first: the plumbing with the float64 split reference in place of the Triton kernel
+  (outputs equal the unsplit path's for every option value, with the cache, preemption and graphs'
+  padding), the option validation, and deliberate breakages. The primary variant is fixed now:
+  **8 splits, 2 warps** (the best of D-031 on the real mix); 4 splits, 2 warps is a secondary arm run
+  only if the session has time.
+- **Accuracy criteria (all required; fixed now).** (A1) The GPU tests of the split-KV kernel pass
+  (`tests/test_split_attention_gpu.py`, 56 passed in D-031) and the unsplit ones still pass. (A2) fp32: the
+  engine with the split-KV kernel gives **identical greedy tokens to Hugging Face on the 50 frozen
+  prompts and the shared-prefix prompts, preemptions and prefix-cache hits included** (D-025's gate
+  (a)(i), strict). (A3) bf16, by the **D-033 standard, which replaces the strict "identical tokens"
+  bf16 gate of D-025 and D-020**: those two gates were missed by any kernel that rounds differently and
+  proved nothing about quality; this is a choice made now, before any run, not a post-hoc one. With the
+  split-KV kernel in place of the kernel in `bench.kl_perplexity`: criterion (i) KL over the gather
+  path's at most 1.10 (bound 1.25), (ii) perplexity within 0.2% of the gather path's (bound 0.3%), (iii)
+  KL over Hugging Face bf16's at most 2.0 (bound 2.5), (iv) the fp32 variant's KL from Hugging Face fp32
+  below 1e-6 and perplexity within 1e-4; the verdicts are met, inconclusive or failed exactly as in D-033
+  amendment 1. (A4) The graph path with the split-KV kernel records its replays and no eager fallbacks
+  (`graph_statistics`).
+- **Speed criteria (fixed now).** Engine at saturation, batch 64, 8 GB cache, 48 req/s offered, kernel and
+  CUDA graphs on in both arms, **the arms differing only in `--decode-splits` (1 against 8)**, four seeds,
+  interleaved by seed within one session (alternating which runs first), self-test before each seed,
+  machine monitor and audit, the sharded load generator and the open-file limit raised and recorded (the
+  D-030 tooling), valid-run rules of D-030 (generator lag within its limits, no ceiling). Primary metric:
+  successful requests per second completed in the 15 to 50 s window, paired by seed; the whole-run figure
+  beside it. **Met:** mean paired ratio at least 1.10 and no seed below 1.03. **Small:** mean between
+  1.03 and 1.10. **Failed:** mean below 1.03, or any accuracy criterion failed (the speed is then not a claim). Also
+  recorded, not criteria: the real-mix decode step with graphs (`bench.profile_decode`), the D-028 phase
+  shares (decode share should fall, admission share rise).
+- **Predictions, written now:** (1) all accuracy criteria met; (i) 0.95 to 1.05, (ii) under 0.05%; (2)
+  the real-mix decode step with graphs falls from 7.85 ms to 5.2 to 6.2 ms (the projection of D-031 is
+  5.4); (3) saturated throughput rises by **1.12 to 1.30 times** (the projection is 1.2, and the thread
+  also spends 40% of its time in admission, which this change does not touch); (4) the decode share of the
+  thread's step falls from 60% to 48 to 55%.
+- **Interpretation, fixed now:** accuracy and speed both met: the split-KV kernel becomes the recommended
+  setting of the opt-in path (still opt-in, still reported with the history of the strict gates), and D-030
+  is run with it. Speed small or failed with accuracy met: report the figure, keep the option, and the
+  isolated 2.68 times is explained as the part of the step that is not attention (record the measured
+  decode step to say how much of the projection survived). An accuracy criterion failed: record which,
+  keep the kernel out, and say so beside D-031's number.
+- **Limits stated now:** one GPU, one model, the standard synthetic workload; the arms differ only in
+  the kernel option, so a gain says nothing about other models or longer contexts; FlashAttention and
+  FlashInfer were not measured (D-031), so "faster than the engine's own earlier kernel" is all that
+  can be said.
+- **Time box:** half a day of building and CPU tests; the speed run and accuracy runs are one short
+  machine session (about 30 minutes with the tooling of D-030, D-033 and D-028).
+- **Measured effect:** none yet.
+
+### D-029 Batched prefill: admit several waiting prompts in one forward pass (PLANNED, criteria and predictions fixed before any code)
+
+- **Status:** planned 2026-12-01; **nothing is built or run.** Triggered by D-028's decision rule: with the
+  kernel and graphs the engine thread spends **39.7% of its step in admission** (the prompts prefilled
+  one at a time) and 59.8% in decode, at 48 req/s offered (38.7% and 61% at 32); each admitted prompt
+  costs 12.5 ms for about 325 prompt tokens, and 0.43 prompts are admitted per decode step. Admission
+  is thus about 5.4 ms of the 13.5 ms the thread spends per decode step.
+- **What the numbers say, and what they do not.** Eliminating admission entirely would raise the
+  saturated throughput by at most 1.7 times; any real gain is smaller. Whether batching can recover a
+  worthwhile part of it depends on what the 12.5 ms is made of. A 325-token prompt is roughly 0.6
+  TFLOP (2 x about a billion non-embedding parameters x 325 tokens), which an RTX 5090 can do in a few
+  milliseconds, so a good part of the 12.5 ms is probably launch and Python overhead rather than
+  arithmetic; that is an estimate, not a finding, and it is the first thing to measure. **A second
+  point the plan must respect:** at saturation the batch is full (64 sequences), so a prompt can only
+  be admitted when a sequence finishes and frees a slot, about 0.43 times per decode step. "Prefill every
+  waiting prompt together" would therefore batch about one prompt. Batching needs an admission
+  policy that lets slots accumulate before prefilling.
+- **Question.** Does prefilling several prompts in one padded forward pass lower the cost per prompt
+  enough, and does a policy that groups admissions raise saturated throughput without hurting latency
+  below saturation?
+- **Step 0, an offline gate before any scheduler change (cheap; can stop the whole plan).** A new tool,
+  `bench.prefill_curve`: on the engine's real model in bf16, time one prefill of `k` prompts, k = 1, 2, 4,
+  8, as `k` separate single passes (what the scheduler does) and as one padded batched pass, for prompts
+  of the D-028 mix (mean about 325 computed tokens, a lognormal spread; drawn from the same workload
+  seeds), median of 20 repetitions after warm-up, cold prefix cache. **Rule fixed now: if the batched
+  per-prompt time at k = 4 is at least 0.80 of the single-pass time, stop: prefill is arithmetic-bound,
+  batching cannot give 1.10 times, and D-029 ends with that measurement and a new plan (for example
+  prefill under CUDA graphs, or chunked prefill).** Prediction: the batched per-prompt time at k = 4 is
+  0.45 to 0.70 of the single pass, and at k = 8 0.40 to 0.65. The group size K of the main experiment
+  is **4**, unless k = 4 gives more than 0.70 of the single pass and k = 8 gives at most 0.60, in which
+  case K is 8.
+- **Design of the change (if step 0 passes).** (a) *The batched pass:* the model gets a prefill path for a
+  list of `(tokens, cache)` rows of different lengths and different amounts already cached (prefix hits):
+  the new tokens are padded to the longest row, each row has its own positions (its cached length plus
+  0, 1, 2, ...), each row's keys and values are written only for its real tokens into its own blocks
+  (never into padding or another sequence's block, block 0 included), attention reads each row's cached
+  and new keys and values with an explicit mask that hides padding, and the logits are taken at each
+  row's last real token (not the last column). (b) *The policy:* a group size `K` (default **1, which is
+  exactly today's behaviour**). With `K > 1`, while the batch has room for fewer than `min(K, waiting)`
+  more sequences, admission is deferred, but never longer than **4 decode steps** for the oldest waiting
+  request, and never when fewer than `K` requests are waiting and a slot is free (so below saturation a
+  request is admitted at once, as now). Memory admission, preemption and the prefix cache keep their
+  rules; a preempted request is re-prefilled in a group like any other. (c) Accounting from D-028 stays;
+  the number of prompts per prefill pass is added.
+- **CPU tests first, with deliberate breakages:** with `K = 1` the scheduler's outputs and step
+  records equal the present ones on every existing scheduler and server test; batched prefill outputs
+  equal one-at-a-time prefill outputs (float64 and fp32 on the CPU) for ragged lengths, prefix hits with
+  different cached lengths in one group, a row that needs one new token, forced preemption, and the
+  policy's deadline; padding never reaches the pool (poisoned unused slots stay untouched, block 0
+  included); a broken mask, wrong positions, a wrong last-token index and a write into padding are each
+  detected.
+- **Correctness criteria on the GPU (all required; fixed now).** (C1) fp32 with `K = 4`: identical greedy
+  tokens to the `K = 1` scheduler, and to Hugging Face, on the 50 frozen prompts and the shared-prefix
+  prompts, preemptions and prefix hits included (strict). **If C1 fails** (a near-tie flipped by
+  a different matrix shape, as in D-025 and D-020), the failure is recorded as failed, as before, and C2
+  becomes the standard. (C2) bf16 with `K = 4` through `bench.kl_perplexity` (it prefills its prompts with
+  the batched pass when asked): criterion (i) KL over the `K = 1` path's at most 1.10 (bound 1.25) and
+  (ii) perplexity within 0.2% (bound 0.3%), the verdicts as in D-033. (C3) with `K = 1` the engine's
+  throughput and outputs are unchanged (the existing `K = 1` arm of the speed test is the check).
+- **Speed criteria (fixed now).** Kernel and CUDA graphs on in both arms (the split-KV kernel too, if D-034
+  has been adopted before this run; the arms then differ only in `K`), batch 64, 48 req/s offered,
+  **`K = 1` against `K = 4` (and `K = 8` as a secondary arm if time allows)**, four seeds, interleaved by
+  seed, the D-030 tooling and valid-run rules, audit clean. Primary metric: successful requests per
+  second in the 15 to 50 s window, paired by seed. **Met:** mean paired ratio at least 1.10 and no seed
+  below 1.03. **Small:** 1.03 to 1.10. **Failed:** below 1.03 or C2 failed. (S2) *No latency regression
+  below saturation:* at 8 req/s offered, time to first token p50 and p99 with `K = 4` at most 1.10 times
+  `K = 1`'s, four seeds (it should be identical by the policy's design). (S3) *The D-028 accounting on the
+  `K = 4` arm:* admission at most 25% of the step (from 39.7%) and at most 8 ms per admitted prompt (from
+  12.5).
+- **Predictions, written now:** (1) step 0: k = 4 batched per-prompt time 0.45 to 0.70 of the single
+  pass; (2) C1 holds in fp32 and C2 is met; (3) saturated throughput **1.12 to 1.30 times** with `K = 4`;
+  (4) admission falls to 20 to 28% of the step and the cost per admitted prompt to 5 to 8 ms; (5) at
+  8 req/s time to first token is within 5% of `K = 1`; (6) the secondary `K = 8` is no better than `K = 4`
+  by more than 5%, because slots then wait longer.
+- **Interpretation, fixed now:** step 0 stopping: prefill is arithmetic-bound, write that, and the next
+  plan is not batching. Met: batched prefill is recommended for the saturated setting, opt-in
+  (`--prefill-group`), the default stays 1, and D-030 is run with it only if the owner wants the
+  headline to include it (the comparison is then labelled with the option). Small: report, keep the
+  option, record how much of the admission share was recovered. Failed on speed with accuracy met: the
+  12.5 ms per prompt is mostly arithmetic that batching does not remove, and the lever is prefill
+  under CUDA graphs or a faster prefill kernel. A correctness criterion failed: record which and keep the
+  option out.
+- **Limits stated now:** one GPU, one model, a synthetic prompt mix of about 325 tokens (longer prompts
+  shift the balance towards arithmetic, shorter towards overhead); the policy's deadline of 4 decode steps
+  is a choice, not a tuned value; chunked prefill (Sarathi-Serve) is a different technique, not tried.
+- **Time box:** about a day for the offered change with its CPU tests (the batched pass and the policy are the
+  work), the offline curve is a half-hour session, the speed and latency runs one machine session of
+  about an hour. **Order:** D-034 first (a small plumbing change with an expected 1.2 times), then step 0
+  of this plan (cheap, can end it), then the build; D-030 waits for both.
+- **Measured effect:** none yet.
 
 ## Open verification items
 

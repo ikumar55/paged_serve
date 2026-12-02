@@ -314,7 +314,9 @@ session.
 **First, the outstanding machine runs:** the D-027 rerun, D-033, D-028 and the open-file limit were
 **done on 2026-12-01**; D-031 was started in that session. What remains (D-031 if it did not finish,
 D-030 sessions A and B, D-022, the cleanup) is the checklist at the top of `docs/roadmap.md`. **Next
-work: the D-029 plan (batched prefill), written before any code, then built and tested on the CPU.**
+work: the plans of D-034 (adopt the split-KV kernel) and D-029 (batched prefill) are written, with criteria
+and predictions, and nothing is built; build D-034 first, then step 0 of D-029 (an offline prefill cost
+curve that can end that plan), then the rest.**
 
 1. ~~**Router policy comparison on a mock fleet.**~~ **Done** (`bench/router_compare.py`, five
    result files, D-007), including the load cap sweep and the poll interval test. Still needed
