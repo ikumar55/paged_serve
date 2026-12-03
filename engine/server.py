@@ -37,7 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from engine.config import LlamaConfig
 from engine.cuda_graph import CudaGraphDecoder
 from engine.mock import MockModel, TimingModel
-from engine.paged_attention import DecodeAttention, resolve_kernel
+from engine.paged_attention import DecodeAttention, add_kernel_options, resolve_kernel
 from engine.paged_cache import KVPool
 from engine.scheduler import LanguageModel, Scheduler, StepResult
 from engine.weights import load_model
@@ -399,6 +399,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="decode attention reads the KV blocks in place with a Triton kernel instead of "
         "gathering them into a padded tensor (D-025; needs a GPU; the default is the gather path)",
     )
+    add_kernel_options(parser)
     parser.add_argument(
         "--cuda-graphs",
         action="store_true",
@@ -429,10 +430,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise SystemExit("--paged-attention-kernel needs the llama backend")
     if args.cuda_graphs and not args.paged_attention_kernel:
         raise SystemExit("--cuda-graphs needs --paged-attention-kernel")
+    if (args.decode_splits != 1 or args.decode_warps != 2) and not args.paged_attention_kernel:
+        raise SystemExit("--decode-splits and --decode-warps need --paged-attention-kernel")
     decode_attention: DecodeAttention | None = None
     if args.paged_attention_kernel:
         try:
-            decode_attention = resolve_kernel("triton")
+            decode_attention = resolve_kernel("triton", args.decode_splits, args.decode_warps)
         except RuntimeError as error:
             raise SystemExit(f"--paged-attention-kernel: {error}") from error
 
@@ -490,7 +493,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         scheduler,
         eos_ids,
         model_id=model_id,
-        info={**info, "kv_blocks": num_blocks, "kv_cache_gb": args.kv_cache_gb},
+        info={
+            **info,
+            "kv_blocks": num_blocks,
+            "kv_cache_gb": args.kv_cache_gb,
+            # Which decode kernel launch the numbers of a run belong to (D-034); null: no kernel.
+            "decode_splits": args.decode_splits if args.paged_attention_kernel else None,
+            "decode_warps": args.decode_warps if args.paged_attention_kernel else None,
+        },
     )
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0

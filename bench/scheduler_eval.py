@@ -38,7 +38,7 @@ from typing import Any
 import torch
 
 from engine.cuda_graph import CudaGraphDecoder
-from engine.paged_attention import DecodeAttention, resolve_kernel
+from engine.paged_attention import DecodeAttention, add_kernel_options, resolve_from_args
 from engine.paged_cache import KVPool
 from engine.scheduler import LanguageModel, Scheduler
 
@@ -234,6 +234,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="decode attention reads the KV blocks in place with the Triton kernel (D-025); "
         "the default is the gather path",
     )
+    add_kernel_options(parser)
     parser.add_argument(
         "--cuda-graphs",
         action="store_true",
@@ -242,6 +243,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.cuda_graphs and not args.paged_attention_kernel:
         parser.error("--cuda-graphs needs --paged-attention-kernel")
+    if (args.decode_splits != 1 or args.decode_warps != 2) and not args.paged_attention_kernel:
+        parser.error("--decode-splits and --decode-warps need --paged-attention-kernel")
     return args
 
 
@@ -257,7 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     args = parse_args(argv)
-    decode_attention = resolve_kernel("triton") if args.paged_attention_kernel else None
+    decode_attention = resolve_from_args("triton", args) if args.paged_attention_kernel else None
     path = args.out / f"scheduler-eval-{args.label}.json"
     if path.exists():
         raise SystemExit(f"{path} exists; result files are never overwritten")
@@ -375,6 +378,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "tokens": args.tokens,
             "block_size": BLOCK_SIZE,
             "paged_attention_kernel": args.paged_attention_kernel,
+            "decode_splits": args.decode_splits if args.paged_attention_kernel else None,
+            "decode_warps": args.decode_warps if args.paged_attention_kernel else None,
             "cuda_graphs": args.cuda_graphs,
             "prompt_set": prompt_meta,
             "reference": "transformers generate, greedy, EOS disabled, same device and dtype",

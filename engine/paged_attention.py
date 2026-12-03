@@ -22,6 +22,8 @@ at index ``lengths`` and each sequence attends over ``lengths + 1`` positions.
 
 from __future__ import annotations
 
+import argparse
+import functools
 import math
 from collections.abc import Callable
 
@@ -148,22 +150,78 @@ def split_decode_attention_reference(
     return out
 
 
-def resolve_kernel(name: str) -> DecodeAttention:
+SPLIT_CHOICES = (1, 2, 4, 8)  # splits of each sequence's blocks; 1 is the unsplit kernel
+WARP_CHOICES = (1, 2, 4, 8)
+DEFAULT_WARPS = 2  # what the engine has always launched the kernel with
+
+
+def add_kernel_options(parser: argparse.ArgumentParser) -> None:
+    """``--decode-splits`` and ``--decode-warps``, the launch options of the decode kernel (D-034).
+
+    The defaults (1 split, 2 warps) are the kernel the engine has always used. They only have an
+    effect together with the option that turns the kernel on in each tool.
+    """
+    parser.add_argument(
+        "--decode-splits",
+        type=int,
+        choices=SPLIT_CHOICES,
+        default=1,
+        help="split each sequence's blocks over this many programs, then merge (split-KV, D-031, "
+        "D-034); 1 is the unsplit kernel and the default",
+    )
+    parser.add_argument(
+        "--decode-warps",
+        type=int,
+        choices=WARP_CHOICES,
+        default=DEFAULT_WARPS,
+        help="warps per program of the Triton decode kernel (default 2)",
+    )
+
+
+def kernel_options_are_default(splits: int, warps: int) -> bool:
+    return splits == 1 and warps == DEFAULT_WARPS
+
+
+def resolve_from_args(name: str, args: argparse.Namespace) -> DecodeAttention:
+    """``resolve_kernel`` with the ``--decode-splits`` and ``--decode-warps`` a tool parsed."""
+    return resolve_kernel(name, args.decode_splits, args.decode_warps)
+
+
+def resolve_kernel(name: str, splits: int = 1, warps: int = DEFAULT_WARPS) -> DecodeAttention:
     """The decode-attention function called ``name``: ``"triton"`` or ``"reference"``.
+
+    ``splits`` (1, 2, 4 or 8) divides each sequence's blocks over that many programs whose partial
+    results are merged afterwards (split-KV); 1 is the original kernel. ``warps`` is the Triton
+    launch option. With the defaults the original kernel function itself is returned, unchanged.
+    The ``"reference"`` function is float64 PyTorch: with ``splits`` above 1 it computes the split
+    algorithm (so the plumbing can be tested on a CPU) and it ignores ``warps``.
 
     ``"triton"`` needs a CUDA GPU and Triton and says so if either is missing, rather than
     quietly falling back (a benchmark run with the flag on must really use the kernel).
     """
+    if splits not in SPLIT_CHOICES:
+        raise ValueError(f"splits must be one of {SPLIT_CHOICES}, got {splits}")
+    if warps not in WARP_CHOICES:
+        raise ValueError(f"warps must be one of {WARP_CHOICES}, got {warps}")
     if name == "reference":
-        return decode_attention_reference
+        if splits == 1:
+            return decode_attention_reference
+        return functools.partial(split_decode_attention_reference, splits=splits)
     if name == "triton":
         if not torch.cuda.is_available():
             raise RuntimeError("the Triton paged-attention kernel needs a CUDA GPU")
         try:
             from engine.triton_paged_attention import paged_decode_attention
+
+            if splits > 1:  # the split-KV module is only imported when it is asked for
+                from engine.triton_split_attention import split_variant
         except ImportError as error:  # pragma: no cover - depends on the machine
             raise RuntimeError(
                 "the Triton paged-attention kernel needs Triton installed"
             ) from error
-        return paged_decode_attention
+        if splits > 1:
+            return split_variant(splits, warps)
+        if warps == DEFAULT_WARPS:
+            return paged_decode_attention
+        return functools.partial(paged_decode_attention, num_warps=warps)
     raise ValueError(f"unknown paged-attention implementation {name!r}")

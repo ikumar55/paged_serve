@@ -37,7 +37,7 @@ from typing import Any
 import torch
 
 from engine.cuda_graph import CudaGraphDecoder
-from engine.paged_attention import DecodeAttention, resolve_kernel
+from engine.paged_attention import DecodeAttention, add_kernel_options, resolve_from_args
 from engine.paged_cache import KVPool, PagedBatchCache, PagedSequenceCache
 from engine.scheduler import LanguageModel
 
@@ -326,6 +326,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default="triton",
         help="the decode-attention function under test",
     )
+    add_kernel_options(parser)
     args = parser.parse_args(argv)
     if (args.prompts_from is None) == (args.shared_prefix_groups == 0):
         parser.error("give exactly one of --prompts-from and --shared-prefix-groups")
@@ -397,7 +398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if num_blocks < needed:
         raise SystemExit(f"--kv-cache-gb too small: {num_blocks} blocks, {needed} needed")
 
-    attention = resolve_kernel(args.attention)
+    attention = resolve_from_args(args.attention, args)
     truth, others = build_variants(
         truth_model,
         bf16_model,
@@ -428,6 +429,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "torch": torch.__version__,
             "steps": args.steps,
             "attention": args.attention,
+            "decode_splits": args.decode_splits,
+            "decode_warps": args.decode_warps,
             "near_tie_margin": NEAR_TIE_MARGIN,
             "prompt_set": prompt_meta,
             "elapsed_s": elapsed,

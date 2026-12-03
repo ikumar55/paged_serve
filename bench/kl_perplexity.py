@@ -38,7 +38,7 @@ import numpy.typing as npt
 import torch
 
 from bench.bf16_logit_error import Variant, build_variants, decode_step, graph_statistics, prefill
-from engine.paged_attention import DecodeAttention, resolve_kernel
+from engine.paged_attention import DecodeAttention, add_kernel_options, resolve_from_args
 
 SCHEMA_VERSION = 1
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -396,6 +396,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--bootstrap", type=int, default=2000)
     parser.add_argument("--block-size", type=int, default=16)
     parser.add_argument("--attention", choices=("triton", "reference"), default="triton")
+    add_kernel_options(parser)
     parser.add_argument("--no-graphs", action="store_true", help="skip the CUDA-graph variants")
     args = parser.parse_args(argv)
     if not 0 < args.prompt_len < args.window_len - 1:
@@ -429,7 +430,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     hf_fp32, hf_bf16 = hf_fp32.to(args.device).eval(), hf_bf16.to(args.device).eval()
     engine_fp32, _ = load_model(args.model_dir, torch.float32, args.device)
     engine_bf16, _ = load_model(args.model_dir, torch.bfloat16, args.device)
-    attention: DecodeAttention = resolve_kernel(args.attention)
+    attention: DecodeAttention = resolve_from_args(args.attention, args)
     per_sequence = -(-args.window_len // args.block_size) + 1
     num_blocks = args.chunk * per_sequence + 4
     gather_fp32, variants = build_variants(  # its first variant is the engine's fp32 gather path
@@ -476,6 +477,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "seed": args.seed,
             "bootstrap_resamples": args.bootstrap,
             "attention": args.attention,
+            "decode_splits": args.decode_splits,
+            "decode_warps": args.decode_warps,
             "elapsed_s": elapsed,
             "truth": "Hugging Face, fp32, full forward pass, TF32 off",
         },

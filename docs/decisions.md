@@ -2573,6 +2573,31 @@ Not yet entries: generality on a second model (D-032); see
   the kernel option, so a gain says nothing about other models or longer contexts; FlashAttention and
   FlashInfer were not measured (D-031), so "faster than the engine's own earlier kernel" is all that
   can be said.
+- **Build log (2026-12-02, CPU only before the session; nothing measured at this point).**
+  `--decode-splits` (1, 2, 4, 8; default 1) and `--decode-warps` (1, 2, 4, 8; default 2) are options of
+  `engine.server`, `bench.scheduler_eval`, `bench.profile_decode`, `bench.bf16_logit_error` and
+  `bench.kl_perplexity`, through `add_kernel_options` and `resolve_kernel(name, splits, warps)` /
+  `resolve_from_args` in `engine/paged_attention.py`. With the defaults `resolve_kernel` returns the
+  original kernel function itself, unchanged; the split-KV module is imported only when `splits` is
+  above 1; the float64 reference computes the split algorithm when asked, so the plumbing is tested
+  on a CPU (the scheduler gives the unsplit scheduler's tokens for 2, 4 and 8 splits). The server and
+  the scheduler evaluation refuse the options without the kernel flag; the server's `/info` and every
+  result file record the splits and warps of the launch they measured (null where there is no
+  kernel). `deploy/gpu_d034.sh` is the session script (GPU tests, KL test, fp32 identity eager and with
+  graphs, the real-mix step at 1 and 8 splits, then four seeds of paired saturation runs at 48 req/s,
+  1 split against 8, interleaved, alternating order, sharded generator, open-file limit raised).
+  28 new tests; 21 deliberate breakages of the new code, all caught after one survivor (the warps
+  option dropped on its way to the kernel) led to a test that observes the arguments.
+- **Build notes, written before any D-034 result was read; the plan's numbers and rules are
+  unchanged.** (a) The valid-run rules of D-030 are applied as the plan says, plus one that the plan did
+  not spell out: a run whose offered rate is under 1.2 times its delivered rate is **arrival-limited**
+  (the engine was not saturated, so the figure does not measure capacity); it is flagged and a ratio
+  that rests on it is a lower bound. At 48 req/s offered this matters only if the split arm exceeds
+  40 req/s. (b) The fp32 identity gate (A2) is run with the kernel eager on both prompt sets and with
+  CUDA graphs on the frozen prompts, because the speed arms use graphs. (c) The report tool for the
+  paired comparison (`bench/ab_report.py`) is written while the session runs and applies the plan's
+  criteria as written; it is not tuned to any figure. (d) The 1-split arm is launched exactly as the
+  engine's default (no `--decode-splits` option), so the two arms differ only in that option.
 - **Time box:** half a day of building and CPU tests; the speed run and accuracy runs are one short
   machine session (about 30 minutes with the tooling of D-030, D-033 and D-028).
 - **Measured effect:** none yet.

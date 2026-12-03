@@ -35,7 +35,7 @@ from torch.profiler import ProfilerActivity, profile
 
 from bench.workload import LengthDist, WorkloadConfig, generate_workload
 from engine.cuda_graph import CudaGraphDecoder
-from engine.paged_attention import DecodeAttention, resolve_kernel
+from engine.paged_attention import DecodeAttention, add_kernel_options, resolve_from_args
 from engine.paged_cache import KVPool
 from engine.scheduler import LanguageModel, Scheduler
 
@@ -469,6 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         "that reads the blocks in place (D-025), both, or the kernel without and then with CUDA "
         "graphs (D-020), interleaved within each seed",
     )
+    add_kernel_options(parser)  # the Triton kernel of the --mix-seeds batches
     parser.add_argument(
         "--skip-profile",
         action="store_true",
@@ -539,7 +540,8 @@ def main(argv: list[str] | None = None) -> int:
             "triton-graphs": ["triton", "triton+graphs"],
         }[args.mix_attention]
         kernels: dict[str, DecodeAttention | None] = {
-            name: None if name == "gather" else resolve_kernel("triton") for name in variants
+            name: None if name == "gather" else resolve_from_args("triton", args)
+            for name in variants
         }
         for seed in [int(x) for x in args.mix_seeds.split(",") if x]:
             lengths = sample_mix_lengths(standard_requests(seed), args.mix_batch, seed)
@@ -605,6 +607,8 @@ def main(argv: list[str] | None = None) -> int:
         "offline": offline,
         "mix": mix_results,
         "mix_attention": args.mix_attention,
+        "decode_splits": args.decode_splits,
+        "decode_warps": args.decode_warps,
     }
     write_record(args.out, record)
     partial.unlink(missing_ok=True)
