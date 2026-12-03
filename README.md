@@ -14,12 +14,13 @@ Delivered requests per second at saturation (offered above capacity), mean of fo
 | This engine, default gather path | 14.0 | paged KV cache, continuous batching, prefix cache |
 | + Triton decode-attention kernel (opt-in) | 21.6 | reads each sequence's blocks in place, no padding |
 | + CUDA graphs on top (opt-in) | 29.0 | replays the decode step as a graph |
+| + split-KV decode kernel (opt-in) | 31.9 | measured later, at 48 req/s offered and paired in one session with the previous row (28.3 to 31.9, 1.13 times); not comparable digit for digit with the rows above |
 | vLLM, 32 sequences | 59.6 | measured in an earlier session |
 | vLLM, 64 sequences | at least 82.6 | a lower bound: the load generator was saturated |
 
 Profiling found the step GPU-bound on the real mix of sequence lengths (attention plus the gather were 84% of GPU time and the padded batch did 3.7 times the work it needed), which is why the kernel came first.
 
-Where the time goes now (D-028, D-031, 2026-12-01): with the kernel and graphs the engine thread spends about 40% of its step admitting new prompts one at a time and 60% decoding, so batching the prefills is the next experiment; and attention is about half of the decode step, where a split-KV kernel is 2.7 times faster than the current one on the real length mix **in isolation** (one layer; it is not in the engine yet).
+Where the time goes now (D-028, D-031, 2026-12-01): with the kernel and graphs the engine thread spends about 40% of its step admitting new prompts one at a time and 60% decoding, so batching the prefills is the next experiment; and attention is about half of the decode step, where a split-KV kernel is 2.7 times faster than the original one on the real length mix **in isolation** (one layer). Put into the engine (D-034, 2026-12-02) it is as accurate (fp32 identical to Hugging Face on 50 of 50 prompts; KL and perplexity indistinguishable on real text) and makes the saturated engine 1.13 times faster (1.06 to 1.20 over four paired seeds), because admission is by then 48% of the thread's time.
 
 ### Read these numbers with three caveats
 

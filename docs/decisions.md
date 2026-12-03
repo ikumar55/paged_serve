@@ -35,7 +35,7 @@ estimates are recorded here as if they were results.
 | D-030 | Matched same-session comparison with vLLM | planned 2026-11-25 with arms, validity rules, predictions and how the ratio may be stated; tools built and CPU-tested the same day (sharded generator, null server, report, two session scripts; 76 tests, 37 breakages caught); optional bucketed-gather arm not built; nothing run |
 | D-031 | Is the decode-attention kernel the lever? (isolated GB/s, other implementations, split-KV) | **run 2026-12-01:** attention is 0.49 of the decode step; split-KV (8 splits) is **2.68 times faster than the current kernel** on the real mix in isolation (4.1 to 7.9 times at batch 8 or less); the split-KV kernel compiled and passed its gates first time; FlashAttention and FlashInfer not measured (adapter failed / import failed); adoption needs D-034 |
 | D-029 | Batched prefill (admit several waiting prompts in one forward pass) | planned 2026-12-01 after D-028 triggered it: an offline cost-curve gate first (can stop the plan), then an admission policy that gathers slots; criteria and predictions fixed; nothing built or run |
-| D-034 | Adopt the split-KV decode kernel in the engine | planned 2026-12-01 after D-031: accuracy by the D-033 standard, speed paired over four seeds at saturation; primary variant 8 splits, 2 warps; nothing built or run |
+| D-034 | Adopt the split-KV decode kernel in the engine | **run 2026-12-02: accuracy criteria all met** (fp32 50 of 50 identical to Hugging Face; KL 1.006 times, perplexity +0.016%) **and speed met: 1.126 times at saturation (1.064 to 1.202, four seeds paired)**; decode step 7.84 to 5.39 ms; admission is now 48% of the thread's step |
 
 Not yet entries: generality on a second model (D-032); see
 `docs/roadmap.md`.
@@ -2516,7 +2516,7 @@ Not yet entries: generality on a second model (D-032); see
   short session.
 - **Measured effect:** see the run above (best split-KV variant 2.68 times the current kernel on the real mix; adoption needs D-034).
 
-### D-034 Adopt the split-KV decode kernel in the engine (PLANNED, criteria and predictions fixed before any code)
+### D-034 Adopt the split-KV decode kernel in the engine (RUN 2026-12-02: accuracy criteria met, speed criterion met at 1.126 times)
 
 - **Status:** planned 2026-12-01; **nothing is built or run.** Follows from D-031: in isolation, on the real
   length mix at batch 60, the split-KV kernel (8 splits, 2 warps) takes 91 microseconds a layer against
@@ -2598,9 +2598,71 @@ Not yet entries: generality on a second model (D-032); see
   paired comparison (`bench/ab_report.py`) is written while the session runs and applies the plan's
   criteria as written; it is not tuned to any figure. (d) The 1-split arm is launched exactly as the
   engine's default (no `--decode-splits` option), so the two arms differ only in that option.
+- **Run 2026-12-02 (machine clock 2026-12-03, 01:38 to 02:00 UTC), commit 247def6, one RTX 5090; the
+  whole session script ran in 22 minutes with every step exit 0; accuracy criteria A1 to A4 all met and
+  the speed criterion met.** Determinism self-test at the start, before every seed and at the end (all
+  passed), machine monitor on, **audit clean for all 8 speed runs** (other users' CPU 0.00 cores on
+  average, no foreign GPU process, no throttling; `results/machine-audit-d034.md`). The open-file limit
+  was 65,536 for the server and for the generator (recorded in every manifest); the load generator
+  was the sharded one (8 processes) and **was never late** (send lag p99 2 ms and event-loop lag p99 2.0
+  to 2.1 ms in all 8 runs; D-028's single-process generator at the same rate was at 28 to 66 ms and was
+  flagged in two of four runs); all 2,880 requests of every run completed. Each run's `/info` records
+  its launch (`decode_splits` 1 or 8), 6,626 to 6,942 graph replays and no eager fallback. Files:
+  `results/d034-sat-splits{1,8}-rtx5090-seed{0..3}/`, `results/d034-report.md` (the paired report,
+  `bench/ab_report.py`), `results/d034-step-splits{1,8}-rtx5090.json`,
+  `results/kl-perplexity-rtx5090-d034.json`, `results/scheduler-eval-rtx5090-fp32-*-d034.json`,
+  `results/d034-gpu-tests.log`, `results/d034.log`, `results/machine-monitor-d034.jsonl`.
+  - *Accuracy.* **(A1)** the GPU tests of the unsplit kernel, the split-KV kernel and the CUDA-graph
+    decoder: 60 passed in 10 s. **(A2)** fp32 greedy decoding with the split-KV kernel (8 splits, 2
+    warps) is **identical to Hugging Face on 50 of 50 prompts in every configuration**: the frozen
+    prompts eager (served, without the prefix cache, with 35 forced preemptions, prefix cache on against
+    off), the shared-prefix prompts eager (43,008 prompt tokens served from the prefix cache), and the
+    frozen prompts with CUDA graphs (35 forced preemptions). **(A3)** the D-033 test with the split-KV
+    kernel: **all 11 criteria met, none inconclusive or failed**: (i) KL of the kernel and of the graph
+    path over the gather path's **1.0059** (0.994 to 1.018; limit 1.10, bound 1.25); (ii) perplexity
+    **+0.016%** (-0.034% to +0.062%; limit 0.2%, bound 0.3%); (iii) KL over Hugging Face bf16's: gather
+    1.021 (1.008 to 1.035), kernel and graphs 1.027 (1.015 to 1.041); limit 2.0, bound 2.5; (iv) the fp32
+    gather and kernel paths 1.2e-10 and 7.4e-10 in KL (limit 1e-6), perplexity identical to Hugging Face
+    fp32 to four decimals. **(A4)** 1,016 graph replays, all in the 32-row bucket with 7 padding rows,
+    0 eager fallbacks. *The text of this run is not D-033's:* it is drawn from the repository's own
+    documents, which were edited in between (93,540 tokens, SHA-256 `1d9d1707...f289a8`, against 82,176
+    and `d098e922...fda40f`), so the absolute KL (5.1e-4 here, 4.9e-4 there) and perplexity (41.4 here,
+    39.5 there) are not comparable across the two runs; the ratios within each run are.
+  - *Speed, paired by seed, 48 req/s offered, steady-state window (15 to 50 s), requests per second
+    completed, 1 split then 8 splits:* seed 0 29.2 to 31.8 (ratio 1.089), seed 1 27.6 to 33.2 (**1.202**),
+    seed 2 28.0 to 29.8 (**1.064**), seed 3 28.4 to 32.7 (1.149); **mean ratio 1.126 (1.064 to 1.202),
+    every seed above 1.03: MET** (the plan: mean at least 1.10 and no seed below 1.03). Whole-run rates:
+    27.5, 28.6, 28.7, 28.7 against 31.8, 32.8, 30.2, 32.6. Output tokens per second at 8 splits 4,594
+    against 4,091 (1.12). The offered rate was 1.45 to 1.61 times what the split arm delivered (29.8 to
+    33.2 req/s), so no run was arrival-limited (D-034 build note (a)).
+  - *Where the gain went.* The real-mix decode step with graphs fell from **7.84 ms to 5.39 ms (1.45
+    times shorter; per seed 7.93, 9.10, 7.76, 6.57 to 5.47, 5.64, 5.30, 5.16)**, as D-031's projection
+    said. The engine thread's own counters (valid runs, mean of four) show why the throughput rose
+    less: decode 59.4% to **51.1%** of the step, admission 40.0% to **48.3%**, ms per decode step 8.26 to
+    6.24; the thread spends 13.9 ms per decode step in the unsplit arm and 12.2 ms in the split arm, a
+    ratio of 1.14, which is what the throughput ratio (1.126) is. **Admission, which this change does not
+    touch, is now nearly half of the thread's time**, which raises D-029's upper bound from about 1.7 to
+    about 1.9 times and makes it the largest remaining lever.
+  - *Predictions, as written, each held or missed:* (1) accuracy criteria all met, (i) predicted 0.95 to
+    1.05 and (ii) under 0.05%: **held** (1.006, 0.016%). (2) the real-mix decode step with graphs 5.2 to
+    6.2 ms: **held** (5.39). (3) saturated throughput 1.12 to 1.30 times: **held, at the low edge** (1.126;
+    the projection of about 1.2 in D-031 was optimistic, by the amount the extra admission share
+    explains). (4) decode share of the thread's step 48 to 55%: **held** (51.1%).
+  - *Interpretation, fixed above:* accuracy and speed both met, so **the split-KV kernel is the
+    recommended setting of the opt-in path (`--paged-attention-kernel --cuda-graphs --decode-splits 8`),
+    still opt-in and always reported with the history of the strict bf16 gates of D-025 and D-020**, and
+    D-030 is to be run with it. The 2.68 times of D-031 (one layer, isolated) became 1.45 times on the
+    decode step and **1.13 times** at the engine's saturated throughput; those three figures are the
+    honest chain, and only the last is a claim about the engine.
+  - *Limits:* one GPU, one model, the standard synthetic workload; only the primary variant (8 splits, 2
+    warps) was measured (the secondary 4 splits, 2 warps arm of the plan was not run); four seeds, one
+    run per cell (the per-seed ratios range from 1.064 to 1.202, so a single seed says little); the
+    throughput ratio rests on the steady-state window, and the whole-run rates give a similar ratio
+    (1.16, 1.15, 1.05, 1.14); the strict "identical tokens" gate in bf16 was not used, by the plan's
+    choice made before the run.
 - **Time box:** half a day of building and CPU tests; the speed run and accuracy runs are one short
   machine session (about 30 minutes with the tooling of D-030, D-033 and D-028).
-- **Measured effect:** none yet.
+- **Measured effect:** saturated throughput 1.126 times (1.064 to 1.202) with the split-KV kernel, accuracy criteria all met; see the run above.
 
 ### D-029 Batched prefill: admit several waiting prompts in one forward pass (PLANNED, criteria and predictions fixed before any code)
 
@@ -2740,3 +2802,5 @@ Design ideas taken from public papers and documentation; no code was copied.
 | 2026-12-01 | Rerun of D-027 with the graph replay counts recorded (frozen prompts and three shared-prefix seeds, 63 decode steps) | Replays, padded rows; bf16 mean logit error ratio, graphs over gather | replays not recorded; ratio 1.0012 | 63 replays per file, all in the 56-row bucket, 378 padded rows, 0 eager fallbacks; ratio 1.0012 again, graph variants equal the eager kernel position for position | `results/bf16-logit-error-graphs2-rtx5090-*.json`, `deploy/gpu_d027.sh` |
 | 2026-12-01 | Decode-attention kernel in isolation, real length mix at batch 60 (4 seeds), cold cache, one layer, RTX 5090 (D-031) | Microseconds per layer; share of the measured copy bandwidth (1,523 GB/s) | 244 microseconds, 0.14 (the engine's current kernel, 2 warps) | **91 microseconds with 8 splits, 2 warps (split-KV): 2.68 times faster**, 0.32 to 0.41 of the copy bandwidth; 4.1 to 7.9 times at batch 8 or less; attention is 0.49 of the decode step; **an isolated measurement, not end-to-end speed** | `results/kernel-microbench-rtx5090.json`, `results/d031-step-rtx5090.json`, `deploy/gpu_d031.sh` |
 | 2026-12-01 | Open-file limit of the shell that starts jobs on the benchmark machine | `ulimit -n` soft and hard | not read (the 997-request ceiling of D-025 was inferred) | soft 1,024, hard 1,048,576; raised to 65,536 for the session, then 1,160 to 1,282 requests in flight at 48 req/s without a failure | `results/chain-20261201.log`, manifests of `results/d028-sat-rtx5090-seed*/` |
+| 2026-12-02 | Split-KV decode kernel (8 splits, 2 warps) against the unsplit kernel, engine at saturation, 48 req/s offered, kernel and CUDA graphs on in both arms, four seeds paired and interleaved, RTX 5090, audit clean, sharded generator (D-034) | Requests per second completed in the 15 to 50 s window, mean of 4 (min to max) | 28.3 (27.6 to 29.2) | **31.9 (29.8 to 33.2); paired ratio 1.126 (1.064 to 1.202): met**; decode step with graphs 7.84 to 5.39 ms; decode share of the thread's step 59.4% to 51.1%, admission 40.0% to 48.3% | `results/d034-sat-splits{1,8}-rtx5090-seed*/`, `results/d034-report.md`, `deploy/gpu_d034.sh` |
+| 2026-12-02 | Accuracy of the split-KV kernel: D-033 test (all 11 criteria) and fp32 greedy identity with Hugging Face (D-034 A2, A3) | KL ratio and perplexity difference over the gather path; prompts identical | gather path (KL 5.08e-4, perplexity 41.4186) | **KL ratio 1.0059 (0.994 to 1.018), perplexity +0.016% (-0.034% to +0.062%), 11 of 11 met; fp32 50 of 50 identical in three configurations (35 preemptions in two)** | `results/kl-perplexity-rtx5090-d034.json`, `results/scheduler-eval-rtx5090-fp32-*-d034.json` |

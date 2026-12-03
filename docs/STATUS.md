@@ -5,7 +5,20 @@ the work up. **Update this file at the end of every step.** It complements
 [`decisions.md`](decisions.md), which holds each design decision with its measured effect; where
 the two disagree, `decisions.md` is the record and this file is the map.
 
-Last updated: 2026-12-01, after a short machine session (18 minutes of measurement, commit d26bcad,
+Last updated: 2026-12-02, after a second machine session (22 minutes, commit 247def6, audit clean).
+**D-034 is run: the split-KV decode kernel is as accurate as the original (fp32 identical to Hugging
+Face on 50 of 50 prompts in three configurations; the D-033 test meets all 11 criteria, KL 1.006 times
+the gather path's, perplexity +0.016%) and raises the engine's saturated throughput by 1.126 times (1.064
+to 1.202 over four seeds paired and interleaved, kernel and graphs on in both arms).** The chain of
+figures, which is the honest way to quote it: the kernel is 2.68 times faster on one layer in isolation
+(D-031), the real-mix decode step with graphs is 1.45 times shorter (7.84 to 5.39 ms), the engine at
+saturation is 1.13 times faster, because **admission is now 48% of the engine thread's step** (it was
+40%). **Batched prefill (D-029) is therefore the largest remaining lever (upper bound about 1.9 times)
+and is next: its offline step 0, then the build.** The sharded load generator (D-030 tooling) was used
+against the real engine for the first time and was never late (p99 2 ms, against 28 to 66 ms for the
+single-process one). Earlier text of this paragraph follows.
+
+Earlier: 2026-12-01, after a short machine session (18 minutes of measurement, commit d26bcad,
 audit clean). Four things were settled: **D-028**, the engine thread with the kernel and graphs spends
 **about 40% of its step in admission (the one-at-a-time prompt forward passes) and 60% in decode**, so
 **batched prefill (D-029) is triggered** and is the next experiment, plan first; **D-033**, on real text
@@ -72,8 +85,8 @@ server (and so the scheduler and paged cache) has run on one GPU, a Capsule RTX 
 | KL and perplexity accuracy test (D-033) | `bench/kl_perplexity.py`, `deploy/gpu_d033.sh` | **Run 2026-12-01 on the RTX 5090: all 11 criteria met** (200 windows, 25,400 positions per variant, bootstrap intervals): kernel and graphs over gather KL 1.0017 (0.992 to 1.012), perplexity +0.037%; engine bf16 1.3 to 1.5% above Hugging Face bf16 in KL; fp32 paths match Hugging Face fp32 to 1e-9 in KL. 25 tests, 13 deliberate breakages caught on the CPU first | One model, one GPU, repository text (not a standard benchmark), contexts of 128 to 255 tokens, one batch composition; the 400-window widening was not needed |
 | Dockerfiles, Kubernetes manifests (roadmap item 7) | `deploy/docker/` (engine, router, bench Dockerfiles; a compose file for a no-GPU mock stack), `deploy/k8s/` (base: engine StatefulSet with a headless Service and one GPU per pod, router Deployment and Service, weights volume claim; overlays `kernel-graphs` and `mock`), `deploy/README.md`, `deploy/validate.{sh,ps1}`, `tests/test_deploy_files.py` | **Offline, on Docker and on a real local Kubernetes cluster (2026-11-24):** the three images build; the mock stack runs on Docker Desktop (WSL 2) and, through the `mock` overlay, on a `kind` cluster: all pods Ready on the first apply, the router finds both replicas by StatefulSet DNS name, 160 of 160 load-generator requests succeed, the pod security settings are enforced (uid 10001, read-only root), deleting an engine pod during traffic loses no request (45 of 45) and the StatefulSet recreates it, and the `single-gpu` overlay on a GPU-less cluster stays Pending with `Insufficient nvidia.com/gpu`; hadolint clean; the three kustomizations render and pass kubeconform against the Kubernetes 1.34 schemas; 24 tests parse every argument list with the servers' real parsers and check names, ports, probe routes, image tags and users across files, the overlays' effects, and that the router image needs no PyTorch; 21 deliberate breakages of the files, all caught; **found by running it, and fixed: the router's `/health` was optimistic (healthy until a request fails), so its readiness probe proved nothing at startup; it now asks the replicas until one has answered** (six tests, all deliberate breakages caught; re-run on the cluster: router not Ready with no backend, Ready within 15 s once the engines start; its liveness probe is now a TCP check so it is not restarted while the engines load) | **No GPU run, in a container or on a cluster:** GPU visibility in the container, Triton compiling there, the weights volume and scheduling two GPU replicas onto two GPUs are untested (`deploy/README.md` lists what to try first) |
 
-Test suite (CPU), `pytest -m "not gpu and not real_model"`: **`726 passed, 4 skipped, 12
-deselected` on Windows on 2026-12-01** (with the two timing tests below deselected by hand), about
+Test suite (CPU), `pytest -m "not gpu and not real_model"`: **`778 passed, 4 skipped, 12
+deselected` on Windows on 2026-12-02** (with the two timing tests below deselected by hand), about
 200 s. The deselected are the GPU and
 real-weights tests (run by hand on the GPU machine) and the two load-generator timing tests
 `test_runner.py::test_every_request_completes_in_order_at_its_scheduled_time` and
@@ -313,10 +326,10 @@ session.
 
 **First, the outstanding machine runs:** the D-027 rerun, D-033, D-028 and the open-file limit were
 **done on 2026-12-01**; D-031 was started in that session. What remains (D-031 if it did not finish,
-D-030 sessions A and B, D-022, the cleanup) is the checklist at the top of `docs/roadmap.md`. **Next
-work: the plans of D-034 (adopt the split-KV kernel) and D-029 (batched prefill) are written, with criteria
-and predictions, and nothing is built; build D-034 first, then step 0 of D-029 (an offline prefill cost
-curve that can end that plan), then the rest.**
+D-030 sessions A and B, D-022, the cleanup) is the checklist at the top of `docs/roadmap.md`. **D-034 was
+built and run on 2026-12-02 (see the top of this file). Next work: step 0 of D-029 (an offline
+prefill cost curve, `bench.prefill_curve`, to be built; it can end the plan), then the batched-prefill
+build if it passes, then D-030 with the split-KV kernel.**
 
 1. ~~**Router policy comparison on a mock fleet.**~~ **Done** (`bench/router_compare.py`, five
    result files, D-007), including the load cap sweep and the poll interval test. Still needed
